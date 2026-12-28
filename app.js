@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261229a', API=self.WARD_API||'';
+const VER='20261229b', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -159,7 +159,7 @@ function drawList(){const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter
     let hits=[];if(T.length){const tx=texts(p),A=tx.map(x=>x[1].toLowerCase());if(!T.every(t=>A.some(a=>a.includes(t))))return;hits=tx.slice(1).filter(x=>T.some(t=>x[1].toLowerCase().includes(t))).slice(0,3)}
     shown.push(p.id);const w=ward(p.bed);if(wards.length>1&&w!==lastW){lastW=w;h+=`<div class="ward">${esc(w||'其他')}</div>`}
     const n=notes(p.id).length,dr=get('d:'+p.id+':n')||get('d:'+p.id+':vs');
-    const ckn=outX('x:'+p.id+':'+(mode==='d'&&ep()?ep():day(now())));
+    const ckn=outX(ckKey(p.id));
     const info=`<span class="no">${hl(p.bed,T)}</span><span class="nm">${hl(p.name,T)}</span><span class="sub">${hl(p.age,T)}</span>`+
       `<span class="one">${hl(p.one,T)}</span><span class="sub">${hl([p.vs,p.adm].filter(Boolean).join('　'),T)}</span>`+
       (n?`<span class="tagn">筆記 ${n}</span>`:'')+(dr?'<span class="tagn">尚未存檔</span>':'')+(ckn?`<span class="tagn">勾選 ${ckn.n}</span>`:'')+
@@ -251,7 +251,7 @@ function drawNL(id){const L=notes(id),b=$('nl');if(!b)return;const S=open?L:L.fi
 // ---------- 查房勾選：與機器鵝書籤同一組題目，存成 MGW1 的欄位格式 ----------
 // x:病人:日。pe 題目、tubes、diet、io；au 為片語帶入的值，cp 為沿用上次的題目。沒碰過的題不輸出。
 const DEF=self.MGDEF;
-const ckKey=()=>'x:'+cur+':'+(mode==='d'&&ep()?ep():day(now()));
+const ckKey=(id=cur)=>'x:'+id+':'+(mode==='d'&&ep()?ep():day(now()));
 let ckK='',cT=0,cP=new Map;
 const clone=v=>JSON.parse(JSON.stringify(v));
 const getX=k=>{const x=clone(get(k||ckK)||{});x.pe=x.pe||{};x.tubes=x.tubes||{};x.au=x.au||{};x.cp=x.cp||{};return x};
@@ -325,7 +325,8 @@ function wireCk(){ckK=ckKey();const b=$('ck');
 // ---------- 輸出：只有筆記時為純文字；含查房勾選時為 MGW1，貼到機器鵝書籤 ----------
 let oN=true,oX=true,oV=false,oR='t';
 const pack=(head,mid,j)=>[head,...(mid?[mid]:[]),'MGW1 '+JSON.stringify(j),'【機器鵝結束】'].join('\n');
-function outText(id){const p=get('p:'+id),L=notes(id).filter(n=>(oR==='a'||n.at>=since())&&(n.kind==='vs'?oV:oN)),x=oX?outX(ckK):null,mix=oN||x,T=L.map(n=>n.kind==='vs'&&mix?{...n,t:'主治交代：'+n.t}:n);
+// 單一病人的查房區塊：只看病人代號與選項，不依賴目前畫面，之後批次匯出可直接呼叫
+function roundText(id,{n:wn=true,x:wx=true,v:wv=false,all=false}={}){const p=get('p:'+id),L=notes(id).filter(n=>(all||n.at>=since())&&(n.kind==='vs'?wv:wn)),x=wx?outX(ckKey(id)):null,mix=wn||x,T=L.map(n=>n.kind==='vs'&&mix?{...n,t:'主治交代：'+n.t}:n);
   if(!x)return copyText(p,T);const body=copyText(p,T).split('\n').slice(1).join('\n');
   return pack('【機器鵝查房】'+[p.bed,p.chart,p.name].filter(Boolean).join(' '),body,{t:'round',d:day(now()),...(p.chart?{c:p.chart}:{}),n:p.name,v:VER,...x.o})}
 function drawOp(){const b=$('op');if(!b)return;const L=notes(cur).filter(n=>oR==='a'||n.at>=since()),v=L.filter(n=>n.kind==='vs').length,n=L.length-v,x=outX(ckK),t=(k,on,l,c)=>`<button data-ok="${k}" aria-pressed="${on&&!!c}" ${c?'':'disabled'}>${l}${c?' '+c:''}</button>`;
@@ -478,7 +479,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if('ex' in d){edN='';drawNL(cur)}
   else if(d.es){const v=$('et').value.replace(/\s+$/,''),n=get(d.es);edN='';if(n&&v.trim()&&v!==n.t)put([[d.es,{...n,t:v,ed:now()}]]);drawNL(cur)}
   else if(d.dn)twice(b,()=>{put([[d.dn,null]]);drawNL(cur)});
-  else if('cp' in d){flush();copy(b,outText(cur),'沒有內容')}
+  else if('cp' in d){flush();copy(b,roundText(cur,{n:oN,x:oX,v:oV,all:oR==='a'}),'沒有內容')}
   else if(d.ok){if(d.ok==='n')oN=!oN;else if(d.ok==='x')oX=!oX;else oV=!oV;drawOp()}
   else if(d.or){oR=d.or;drawOp()}
   else if('cpall' in d)copy(b,pts().map(p=>copyText(p,pick(p.id))).filter(Boolean).join('\n\n'),'尚無筆記');
