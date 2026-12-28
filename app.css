@@ -136,7 +136,7 @@ nav a{padding:0 11px}
 .ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{width:24px;height:24px;flex:none;accent-color:var(--navy)}
 .hist{display:flex;gap:8px;align-items:center;margin:10px 0}.hist select{flex:1}
 @media(max-width:600px){.go{margin:12px -12px 0;padding:10px 12px}nav a{padding:0 9px}}
-.count{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.count span{flex:1;white-space:nowrap}.count button{padding:4px 12px;font-size:15px}
+.count{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.count span{flex:1 0 auto;white-space:nowrap}.count button{padding:4px 12px;font-size:15px}
 .msg.un{display:flex;gap:10px;align-items:center}.msg.un span{flex:1}
 .pk{display:flex;gap:12px;align-items:center;padding:10px;cursor:pointer}.pk>span{flex:1}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--navy)}
 .bed:has(.pk input:checked){background:#fff3d6}
