@@ -140,3 +140,33 @@ nav a{padding:0 11px}
 .msg.un{display:flex;gap:10px;align-items:center}.msg.un span{flex:1}
 .pk{display:flex;gap:12px;align-items:center;padding:10px;cursor:pointer}.pk>span{flex:1}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--navy)}
 .bed:has(.pk input:checked){background:#fff3d6}
+/* 查房勾選與輸出 */
+#ck details details{margin:8px 0}#ck details details>.in{padding:0 10px 8px}
+#op{border:1px solid #8aa0b8;background:#f4f7fb;padding:10px 12px;margin:12px 0}#op h3{margin:0 0 6px;font:bold 16px/1.4 var(--f-display);color:var(--navy)}#op .row{margin:0}#op .main{flex:1}#op .sub{margin:6px 0 0;color:var(--bad)}#op .sub:empty{display:none}
+.ci{border-top:1px solid var(--line);padding:8px 0}.in>.ci:first-child{border-top:0}
+.ch{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-bottom:6px}.ch b{flex:1;white-space:nowrap}
+#ck small{font-size:13px;font-weight:normal;color:var(--muted)}
+#ck .chips{margin-bottom:6px}#ck .chips button,#op .chips button{padding:4px 10px;background:#fff}
+#ck .chips button[aria-pressed=true],#op .chips button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:bold}#ck .chips button[aria-pressed=true] small{color:#dfe6ee}
+#ck .chips button small{margin-left:5px}
+.ch button{min-height:38px;padding:2px 10px;font-size:14px}.ch .tg{background:#fffbe6;border-color:#c9b46a;color:#7a5a00}
+.cfb[aria-pressed=true]{background:var(--clin);border-color:var(--clin);color:#fff;font-weight:bold}
+#ck input{font:inherit;min-height:42px;border:1px solid #999;border-radius:0;padding:5px 9px;background:#fff;color:#000;-webkit-appearance:none;appearance:none}
+#ck input.w{width:100%}#ck input.ml{width:72px}#ck select{padding:4px 8px}
+.ln2,.dr{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:6px}.ln2 label,.dr label,.mm{display:inline-flex;gap:6px;align-items:center}
+.dr{border:1px dashed var(--line);padding:8px}.need{color:var(--bad)!important;width:100%}
+.sg{margin-bottom:4px}.sg>span{display:block;margin-bottom:3px}
+@media(min-width:700px){.sg{display:grid;grid-template-columns:150px 1fr;align-items:center}.dr input.w{flex:1 1 200px;width:auto!important}}
+.ci.em .cfb{display:none}
+.n p.cl{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}.n>button{min-height:40px;padding:2px 10px;margin-top:4px;font-size:15px}
+/* 接病人 */
+a.btn{text-decoration:none}.count .btn{padding:4px 12px;font-size:15px}
+.ai{border-top:1px solid var(--line);padding:8px 0}.in>.ai:first-child{border-top:0}.lb{display:block;margin-bottom:5px}
+.al{display:flex;gap:10px;align-items:center;justify-content:space-between}.al>span{flex:1 1 42%}.al>.w,.al>select{flex:1 1 58%}.al .seg{flex:none}
+.tri{padding:4px 0}.tri .seg button{min-width:58px;background:#fff}.tri .seg button[aria-pressed=true]{background:var(--navy)}.tri .w{margin-top:4px}
+#v-adm input,#v-adm textarea{font:inherit;min-height:44px;border:1px solid #999;border-radius:0;padding:6px 9px;background:#fff;color:#000;-webkit-appearance:none;appearance:none}#v-adm .w{width:100%}
+#v-adm .chips{margin-bottom:6px}#v-adm .chips button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:bold}
+#v-adm details details{margin:8px 0}#v-adm small{font-size:13px;color:var(--muted)}#v-adm .tg2{color:#7a5a00;margin-left:6px}
+.pv{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+/* 沒填的題先不顯示補充欄，按「補充」才出現 */
+.ci.em:not(.sf) [data-x=f],.ci.sf .sup,.ci:not(.em) .sup{display:none}

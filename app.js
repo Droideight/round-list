@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261228b', API=self.WARD_API||'';
+const VER='20261229a', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -8,6 +8,10 @@ const day=t=>{const d=new Date(t);return `${d.getFullYear()}-${z(d.getMonth()+1)
 const md=s=>{const m=String(s).match(/\d+-(\d+)-(\d+)/);return m?`${+m[1]}/${+m[2]}`:s};
 const when=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
 const uid=()=>[...crypto.getRandomValues(new Uint8Array(6))].map(x=>z((x%36).toString(36)).slice(-1)).join('')+(Date.now()%46656).toString(36);
+// 可收合的區塊：手動開過或關過的，這台裝置會記住（只記區塊名稱與開關）
+let secO={};try{secO=JSON.parse(localStorage.getItem('sec')||'{}')}catch(e){}
+const sec=(o,t,h,on=false)=>`<details data-o="${o}" ${(secO[o]??on)?'open':''}><summary>${t}</summary><div class="in">${h}</div></details>`;
+document.addEventListener('click',e=>{const m=e.target.closest('summary'),d=m&&m.parentNode;if(!d||!d.dataset.o)return;secO[d.dataset.o]=!d.open;try{localStorage.setItem('sec',JSON.stringify(secO))}catch(x){}});
 function warn(t){$('warn').innerHTML=t?`<div class="msg err">${esc(t)}</div>`:''}
 // 二段式確認：第一次變成「確定…？」，4 秒內再按才執行
 function twice(b,f){if(b.dataset.arm){delete b.dataset.arm;f();return}const t=b.textContent;b.dataset.arm=1;b.textContent='確定'+t+'？';setTimeout(()=>{if(b.isConnected&&b.dataset.arm){delete b.dataset.arm;b.textContent=t}},4000)}
@@ -87,8 +91,9 @@ async function doSync(){const me=auth,sent={},ops={};
 let last1=0;
 function state(){const b=$('st'),n=pend();b.className=fail?'bad':'';b.textContent=!auth?'':busy?'同步中':fail?(n?`離線，${n} 項待傳`:'離線'):n?`${n} 項待傳`:last?'已同步':''}
 $('st').onclick=()=>sync();
-setInterval(()=>{if(auth&&!document.hidden){idle();sync()}},45000);
-addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(auth){idle();sync()}});
+const newDay=()=>{if(auth&&$('ck')&&cur&&cur!=='_g'&&ckK!==ckKey())refresh()};
+setInterval(()=>{if(auth&&!document.hidden){idle();newDay();sync()}},45000);
+addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(auth){idle();newDay();sync()}});
 addEventListener('beforeunload',e=>{flush();if(auth&&!auth.trust&&pend())e.preventDefault()});addEventListener('pagehide',()=>flush());
 
 // ---------- 登入與鎖定 ----------
@@ -100,7 +105,7 @@ async function lock(msg,drop){ // 清掉畫面與記憶體；尚未上傳的內�
   flush();const a=auth;if(a&&pend()&&!drop&&!a.trust){try{await Promise.race([busy||doSyncQuiet(),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
   if(auth!==a)return;auth=null;try{sessionStorage.removeItem('t')}catch(e){}await wipeDB();
   if(drop)blank();else SP.forEach(s=>{for(const k of [...E[s].keys()])if(!Q[s].has(k))E[s].delete(k);rev[s]=0});
-  last=0;last1=0;fail=false;q=$('q').value='';plan=sel=undo=null;for(const v of ['rows','shift','v-bed','v-notes','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');route();$('lmsg').innerHTML=msg?`<div class="msg">${esc(msg)}</div>`:''}
+  last=0;last1=0;fail=false;q=$('q').value='';plan=sel=undo=null;for(const v of ['rows','shift','v-bed','v-adm','v-notes','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');route();$('lmsg').innerHTML=msg?`<div class="msg">${esc(msg)}</div>`:''}
 async function doSyncQuiet(){const ops={};SP.forEach(s=>{if(Q[s].size)ops[s]=[...Q[s]].map(([k,u])=>({k,u,v:E[s].has(k)?E[s].get(k):null}))});const r=await call({op:'sync',t:auth.t,since:{...rev},ops});if(r.ok)SP.forEach(s=>Q[s].clear())}
 const why=r=>r.err==='pw'?`密碼錯誤，還可以試 ${r.left} 次。`:r.err==='locked'?`連續錯誤次數過多，${r.min>=60?Math.ceil(r.min/60)+' 小時':r.min+' 分鐘'}後才能再試。`:r.err==='weak'?'新密碼至少 6 個字。':r.err==='busy'?'後端忙碌中，請再試一次。':'後端發生錯誤，請稍後再試。';
 $('login').onsubmit=async e=>{e.preventDefault();const b=$('lgo'),m=$('lmsg'),trust=$('trust').checked;b.disabled=true;b.textContent='登入中';m.innerHTML='';let r;
@@ -116,7 +121,7 @@ async function setup(){const m=location.hash.match(/^#setup-(\w+)$/);if(!m||auth
   $('v-set').innerHTML='<h2>設定密碼</h2><form class="pw" id="suf"><label for="s1">密碼，至少 6 個字</label><input type="password" id="s1" autocomplete="new-password" minlength="6" required><label for="s2">再輸入一次</label><input type="password" id="s2" autocomplete="new-password" required><button class="main">設定</button></form><div id="sumsg" role="alert"></div>';
   $('suf').onsubmit=async e=>{e.preventDefault();const g=t=>$('sumsg').innerHTML=`<div class="msg err">${esc(t)}</div>`;if($('s1').value!==$('s2').value)return g('兩次輸入的密碼不同。');
     try{const r=await call({op:'init',code:m[1],pw:$('s1').value});if(!r.ok)return g(r.err==='bad'?'這個設定連結已失效，或密碼已經設定過。':why(r));$('v-set').innerHTML='';history.replaceState(null,'',location.pathname);route();$('lmsg').innerHTML='<div class="msg">密碼已設定，請登入。</div>'}catch(x){g('連不到後端，密碼尚未設定。')}}}
-$('mode').onclick=e=>{const m=e.target.dataset.mode;if(!m||m===mode)return;flush();mode=m;sel=undo=null;try{localStorage.setItem('mode',m)}catch(x){}plan=null;q=$('q').value='';fW=fV=fS='';for(const k in pos)delete pos[k];if(/^#bed-/.test(location.hash))location.hash='#list';else route()};
+$('mode').onclick=e=>{const m=e.target.dataset.mode;if(!m||m===mode)return;flush();mode=m;sel=undo=null;try{localStorage.setItem('mode',m)}catch(x){}plan=null;q=$('q').value='';fW=fV=fS='';for(const k in pos)delete pos[k];if(/^#(bed|adm)-/.test(location.hash))location.hash='#list';else route()};
 try{mode=localStorage.getItem('mode')==='d'?'d':'m'}catch(e){}
 
 // ---------- 病人、狀態、筆記 ----------
@@ -154,15 +159,16 @@ function drawList(){const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter
     let hits=[];if(T.length){const tx=texts(p),A=tx.map(x=>x[1].toLowerCase());if(!T.every(t=>A.some(a=>a.includes(t))))return;hits=tx.slice(1).filter(x=>T.some(t=>x[1].toLowerCase().includes(t))).slice(0,3)}
     shown.push(p.id);const w=ward(p.bed);if(wards.length>1&&w!==lastW){lastW=w;h+=`<div class="ward">${esc(w||'其他')}</div>`}
     const n=notes(p.id).length,dr=get('d:'+p.id+':n')||get('d:'+p.id+':vs');
+    const ckn=outX('x:'+p.id+':'+(mode==='d'&&ep()?ep():day(now())));
     const info=`<span class="no">${hl(p.bed,T)}</span><span class="nm">${hl(p.name,T)}</span><span class="sub">${hl(p.age,T)}</span>`+
       `<span class="one">${hl(p.one,T)}</span><span class="sub">${hl([p.vs,p.adm].filter(Boolean).join('　'),T)}</span>`+
-      (n?`<span class="tagn">筆記 ${n}</span>`:'')+(dr?'<span class="tagn">尚未存檔</span>':'')+
+      (n?`<span class="tagn">筆記 ${n}</span>`:'')+(dr?'<span class="tagn">尚未存檔</span>':'')+(ckn?`<span class="tagn">勾選 ${ckn.n}</span>`:'')+
       hits.map(x=>`<span class="hit"><b>${esc(x[0])}</b>　${hl(snip(x[1],T),T)}</span>`).join('');
     h+=sel?`<div class="bed"><label class="pk"><input type="checkbox" data-sel="${esc(p.id)}" ${sel.has(p.id)?'checked':''}><span>${info}</span></label></div>`:`<div class="bed"><a href="#bed-${esc(p.r)}">${info}</a>${flags(p.id)}</div>`});
   if(!P.length)sel=null;
   $('rows').innerHTML=(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，7 天內可在「已移出」救回。</span><button data-undo>復原</button></div>`:'')+
-    (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${sel?'':`<button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`}</div>`+(h||'<p>沒有符合的床。</p>')+
-     (sel?'<div class="go"><button data-pickx>取消</button><button data-picka></button><button class="main" data-picko></button></div>':''):`<p>${last||auth.trust?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>`:'資料下載中'}</p>`);
+    (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${sel?'':`<a class="btn" href="#adm-new">接病人</a><button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`}</div>`+(h||'<p>沒有符合的床。</p>')+
+     (sel?'<div class="go"><button data-pickx>取消</button><button data-picka></button><button class="main" data-picko></button></div>':''):`<p>${last||auth.trust?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>　<a href="#adm-new">接病人</a>`:'資料下載中'}</p>`);
   if(sel)pickBar()}
 function pickBar(){const a=document.querySelector('[data-picka]'),o=document.querySelector('[data-picko]'),hid=[...sel].filter(i=>!shown.includes(i)).length;
   a.textContent=shown.length&&shown.every(i=>sel.has(i))?'全不選':'全選';a.disabled=!shown.length;delete o.dataset.arm;o.disabled=!sel.size;o.textContent=`移出 ${sel.size} 位${hid?`（${hid} 位未顯示）`:''}`}
@@ -183,19 +189,19 @@ function block(b){const T=terms();
   return `<div class="tb"><table><tr>${b.h.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${b.v.map(r=>`<tr>${r.map(c=>`<td>${lines(c).map(x=>hl(x,T)).join('<br>')}</td>`).join('')}</tr>`).join('')}</table></div>`}
 let cur=null,curDay='';
 function drawBed(r){const P=pts(),p=P.find(x=>x.r===r);if(!p){location.hash='#list';return}
-  if(cur!==p.id)curDay='';cur=p.id;const L=shown.includes(p.id)?shown.map(i=>P.find(x=>x.id===i)).filter(Boolean):P,i=L.findIndex(x=>x.id===p.id),D=days(p.id);if(!D.includes(curDay))curDay='';
+  if(cur!==p.id){curDay='';oV=false}cur=p.id;const L=shown.includes(p.id)?shown.map(i=>P.find(x=>x.id===i)).filter(Boolean):P,i=L.findIndex(x=>x.id===p.id),D=days(p.id);if(!D.includes(curDay))curDay='';
   const sn=snap(p,curDay),x=curDay&&sn.row?{...p,...sn.row}:p,base=sn.s.filter(s=>!s.t&&s.b.length),secs=sn.s.filter(s=>s.t&&s.b.length),g=(j,l)=>`<button ${L[j]?`data-go="${esc(L[j].r)}"`:'disabled'}>${l}</button>`;
   $('v-bed').innerHTML=`<div class="sticky bar"><div class="top">${g(i-1,'上一床')}<div class="who">${esc(p.bed)} ${esc(p.name)}<small>${esc(p.age)}　${i+1} / ${L.length}</small></div>${g(i+1,'下一床')}</div><div id="bf">${flags(p.id)}</div></div>`+
    (secs.length>1?`<div class="jump">${secs.map((s,j)=>`<button data-jump="s${j}">${esc(s.t)}</button>`).join('')}</div>`:'')+
    (x.one?`<p class="one-big">${esc(x.one)}</p>`:'')+
    `<dl>${[['病歷號',p.chart],['主治',x.vs],['科別',x.dept],['住院日',x.adm]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`+
-   base.map(s=>s.b.map(block).join('')).join('')+noteBox(p.id)+`<div id="nl"></div>`+
+   base.map(s=>s.b.map(block).join('')).join('')+`<div class="row"><a class="btn" href="#adm-${esc(p.r)}">接病人${(n=>n?`　已填 ${n} 題`:'')(aSecs(aV()).reduce((n,s)=>n+aN(s,aV()),0))}</a></div>`+noteBox(p.id)+`<div id="nl"></div><div id="ck"></div><div id="op"></div>`+
    (D.length?`<div class="hist"><label for="hday">查房鵝日期</label><select id="hday">${D.map((d,j)=>`<option value="${d}" ${d===(curDay||p.date)?'selected':''}>${md(d)}${d===p.date?'（最新）':''}</option>`).join('')}</select></div>`:'')+
    (curDay&&curDay!==p.date?`<div class="msg err">目前顯示 ${md(curDay)} 的查房鵝，不是最新內容。</div>`:'')+
    secs.map((s,j)=>`<details open id="s${j}"><summary>${esc(s.t)}</summary><div class="in">${s.b.map(block).join('')}</div></details>`).join('')+
    (secs.length?'':'<p class="sub">這一床只有總表資料。</p>')+`<div class="row"><button class="danger" data-out="${esc(p.id)}">移出這位病人</button></div>`;
   if($('hday'))$('hday').onchange=e=>{const y=scrollY;flush();curDay=e.target.value===p.date?'':e.target.value;drawBed(r);scrollTo(0,y)};
-  wireBox(p.id);drawNL(p.id)}
+  wireBox(p.id);drawNL(p.id);wireCk()}
 
 // ---------- 筆記框與快速片語 ----------
 const PH={常用:['無任何不適','無發燒','食慾佳','活動力佳','睡眠可','症狀改善','症狀同前','MBD'],
@@ -204,19 +210,21 @@ const PH={常用:['無任何不適','無發燒','食慾佳','活動力佳','睡�
  家屬:['詢問病情','詢問出院時間','已解釋病情','同意檢查'],
  動向:['今日出院','明日出院','續住院觀察','等報告','待會診'],
  主治:['開藥','停藥','換藥','調劑量','抽血','排影像','會診','可出院']};
-const phr=()=>get('phr','s')||PH;
+for(const c in self.MGDEF.cats)PH[c]=self.MGDEF.cats[c];
+const CATS=['常用','症狀','檢查','傷口','活動','飲食排泄','家屬','動向','主治'];
+const phr=()=>({...PH,...get('phr','s')}); // 沒有自訂過的分類用預設
 let cat='常用',pre='無',edP=false,dT=0,dSave=null,edN='',open=false;
 const kind=()=>cat==='主治'?'vs':'n';
-const flush=()=>{clearTimeout(dT);if(dSave){const f=dSave;dSave=null;f()}};
-function noteBox(id){return `<div class="box" id="nb"><div class="head"><select id="ncat" aria-label="片語分類">${Object.keys(PH).map(c=>`<option>${c}</option>`).join('')}</select><button id="nvs">主治</button><button id="nedp">編輯片語</button></div><div id="nch"></div>
+const flush=()=>{flushC();flushA();clearTimeout(dT);if(dSave){const f=dSave;dSave=null;f()}};
+function noteBox(id){return `<div class="box" id="nb"><div class="head"><select id="ncat" aria-label="片語分類">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><button id="nvs">主治</button><button id="nedp">編輯片語</button></div><div id="nch"></div>
   <textarea id="nt" rows="3" aria-label="筆記"></textarea><div class="save"><span id="nst" role="status"></span><button class="main" id="nsave">存檔</button></div></div>`}
 function grow(t){t.style.height='auto';t.style.height=Math.max(92,t.scrollHeight+2)+'px'}
 function chips(){const L=phr()[cat]||[],b=$('nch');if(!b)return;
   b.innerHTML=edP?L.map((x,i)=>`<div class="ed"><span>${esc(x)}</span><button data-pm="${i}" data-d="-1" ${i?'':'disabled'} aria-label="${esc(x)} 上移">上移</button><button data-pm="${i}" data-d="1" ${i<L.length-1?'':'disabled'} aria-label="${esc(x)} 下移">下移</button><button class="danger" data-px="${i}">刪除</button></div>`).join('')+`<div class="ed"><input id="padd" maxlength="40" aria-label="新增片語" placeholder="新增片語"><button id="paddb">新增</button></div>`
    :(cat==='症狀'?`<div class="pre">${['有','無','改善','變差'].map(x=>`<button data-pre="${x}" aria-pressed="${x===pre}">${x}</button>`).join('')}</div>`:'')+`<div class="chips">${L.map((x,i)=>`<button data-ph="${i}">${esc(x)}</button>`).join('')}</div>`;
   if(edP){const add=()=>{const v=$('padd').value.trim();if(v&&!L.includes(v)){savePh([...L,v]);$('padd').focus()}};$('paddb').onclick=add;$('padd').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()}}}
-const savePh=L=>{put([['phr',{...PH,...phr(),[cat]:L}]],'s');chips()};
-function boxState(id,msg){const t=$('nt'),s=$('nst');if(!t)return;const has=t.value.trim();s.className=has?'un':msg?'ok':'';s.textContent=has?'尚未存檔':msg||'';$('nsave').disabled=!has}
+const savePh=L=>{put([['phr',{...get('phr','s'),[cat]:L}]],'s');chips()};
+function boxState(id,msg){const t=$('nt'),s=$('nst');if(!t)return;const has=t.value.trim();s.className=has?'un':msg?'ok':'';s.textContent=has?'尚未存檔':msg||'';$('nsave').disabled=!has;if($('odr'))$('odr').textContent=has?'有內容尚未存檔，不會輸出。':''}
 function fill(id){const k=kind(),t=$('nt');t.value=(get('d:'+id+':'+k)||{}).t||'';$('nb').className='box '+(k==='vs'?'vs':'');$('ncat').value=cat;$('nvs').setAttribute('aria-pressed',k==='vs');$('nedp').textContent=edP?'完成':'編輯片語';
   t.setAttribute('placeholder',k==='vs'?'主治交代':'筆記');chips();grow(t);boxState(id)}
 function wireBox(id){const t=$('nt');
@@ -227,26 +235,171 @@ function wireBox(id){const t=$('nt');
   $('nedp').onclick=()=>{flush();edP=!edP;fill(id)};
   $('nch').onclick=e=>{const d=e.target.dataset,L=phr()[cat]||[];
     if(d.pre){pre=d.pre;chips()}
-    else if(d.ph){let w=L[d.ph];if(cat==='症狀')w=pre==='有'||pre==='無'?pre+w:w+pre;const v=t.value.replace(/[ \t]+$/,'');t.value=v+(v&&!/[；\n]$/.test(v)?'；':'')+w;touch();t.scrollTop=t.scrollHeight}
+    else if(d.ph){let w=L[d.ph];if(cat==='症狀')w=pre==='有'||pre==='無'?pre+w:w+pre;if(cat!=='症狀'||pre==='有')autoX(L[d.ph]);const v=t.value.replace(/[ \t]+$/,'');t.value=v+(v&&!/[；\n]$/.test(v)?'；':'')+w;touch();t.scrollTop=t.scrollHeight}
     else if(d.pm){const a=[...L],i=+d.pm,j=i+ +d.d;[a[i],a[j]]=[a[j],a[i]];savePh(a)}
     else if(d.px)twice(e.target,()=>savePh(L.filter((_,i)=>i!=d.px)))};
   $('nsave').onclick=()=>{const v=t.value;if(!v.trim())return;clearTimeout(dT);dSave=null;const at=now(),k=kind();
     put([['n:'+id+':'+uid(),{t:v.replace(/\s+$/,''),at,kind:k}],['d:'+id+':'+k,null]]);t.value='';grow(t);boxState(id,when(at)+' 已存檔');drawNL(id)};
   fill(id)}
+const longN=new Set; // 已展開的長筆記
 const SHOW=3; // 預設顯示的筆記數
 function noteHTML(n){if(edN===n.k)return `<div class="n ${n.kind==='vs'?'vs':''}"><div class="t">${n.kind==='vs'?'<b>主治</b>':''}<span>${when(n.at)}</span></div><textarea id="et" rows="4" aria-label="編輯筆記">${esc(n.t)}</textarea><div class="save"><span class="un">編輯中，尚未存檔</span><button data-ex>取消</button><button class="main" data-es="${esc(n.k)}">存檔</button></div></div>`;
-  return `<div class="n ${n.kind==='vs'?'vs':''}"><div class="t">${n.kind==='vs'?'<b>主治</b>':''}<span>${when(n.at)}${n.ed?'　已編輯':''}</span><button data-en="${esc(n.k)}">編輯</button><button class="danger" data-dn="${esc(n.k)}">刪除</button></div><p>${hl(n.t,terms())}</p></div>`}
-function drawNL(id){const L=notes(id),b=$('nl');if(!b)return;const S=open?L:L.filter((n,i)=>i<SHOW||n.k===edN),v=L.some(n=>n.kind==='vs');
-  b.innerHTML=S.map(noteHTML).join('')+(L.length>SHOW?`<div class="row"><button data-open>${open?'只顯示最新三筆':`展開全部 ${L.length} 筆`}</button></div>`:'')+
-   (L.length&&id!=='_g'?`<div class="row"><button data-cp="t">複製${mode==='d'?'本班':'今日'}</button><button data-cp="a">複製全部</button>${v?'<button data-cp="v">複製主治</button>':''}</div>`:'');if($('et'))grow($('et'))}
+  return `<div class="n ${n.kind==='vs'?'vs':''}"><div class="t">${n.kind==='vs'?'<b>主治</b>':''}<span>${when(n.at)}${n.ed?'　已編輯':''}</span><button data-en="${esc(n.k)}">編輯</button><button class="danger" data-dn="${esc(n.k)}">刪除</button></div><p class="${longN.has(n.k)||terms().length?'':'cl'}">${hl(n.t,terms())}</p>${longN.has(n.k)?`<button data-ln="${esc(n.k)}">收合</button>`:''}</div>`}
+function drawNL(id){const L=notes(id),b=$('nl');if(!b)return;const S=open?L:L.filter((n,i)=>i<SHOW||n.k===edN);
+  b.innerHTML=S.map(noteHTML).join('')+(L.length>SHOW?`<div class="row"><button data-open>${open?'只顯示最新三筆':`展開全部 ${L.length} 筆`}</button></div>`:'');b.querySelectorAll('p.cl').forEach(p=>{if(p.scrollHeight>p.clientHeight+4)p.insertAdjacentHTML('afterend',`<button data-ln="${p.parentNode.querySelector('[data-en]').dataset.en}">展開全文</button>`)});drawOp();if($('et'))grow($('et'))}
+
+// ---------- 查房勾選：與機器鵝書籤同一組題目，存成 MGW1 的欄位格式 ----------
+// x:病人:日。pe 題目、tubes、diet、io；au 為片語帶入的值，cp 為沿用上次的題目。沒碰過的題不輸出。
+const DEF=self.MGDEF;
+const ckKey=()=>'x:'+cur+':'+(mode==='d'&&ep()?ep():day(now()));
+let ckK='',cT=0,cP=new Map;
+const clone=v=>JSON.parse(JSON.stringify(v));
+const getX=k=>{const x=clone(get(k||ckK)||{});x.pe=x.pe||{};x.tubes=x.tubes||{};x.au=x.au||{};x.cp=x.cp||{};return x};
+const has=v=>v&&typeof v==='object'?Object.values(v).some(has):!!v;
+function setX(f){const o=getX();f(o);for(const k in o.pe)if(!has({...o.pe[k],c:0})&&!(o.pe[k].md||[]).length){delete o.pe[k];delete o.au[k];delete o.cp[k]}
+  for(const k in o.au)if(!has(o.au[k]))delete o.au[k];
+  put([[ckK,has(o.pe)||has(o.tubes)||o.diet||o.io||Object.keys(o.pe).length?o:null]])}
+function trim(v){if(Array.isArray(v)){const a=v.map(trim).filter(has);return a}if(v&&typeof v==='object'){const o={};for(const k in v){const t=trim(v[k]);if(has(t))o[k]=t}return o}return typeof v==='string'?v.trim():v}
+function outX(key){const x=getX(key),o={},pe={};let n=0; // 要輸出的內容；沒有內容時為 null
+  for(const d of DEF.pe){const it=x.pe[d.k];if(!it)continue;const t=trim({...it,c:''});if(t.md)t.md=t.md.filter(r=>r.n);if(!has(t))continue;if(t.md&&!t.md.length)delete t.md;if(it.c==='絕對')t.c='絕對';pe[d.k]=t;n++}
+  if(n)o.pe=pe;const tb=x.tubes,oth=(tb.o||'').trim();if((tb.m||[]).length||oth||tb.c==='絕對'){o.tubes={m:tb.m||[],...(oth?{o:oth}:{}),c:tb.c||'參考'};n++}
+  if(x.diet){o.diet=true;n++}if(x.io){o.io=true;n++}return n?{o,n}:null}
+const sel1=(k,f,v,L,l)=>`<select data-k="${esc(k)}" data-x="${esc(f)}" aria-label="${esc(l)}"><option value="">-</option>${(v&&!L.includes(v)?[v,...L]:L).map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+const inp=(k,f,v,ph,c='',at='')=>`<input class="${c}" data-k="${esc(k)}" data-x="${esc(f)}" value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(k+' '+ph)}" autocomplete="off" autocapitalize="off" ${at}>`;
+const chip=(k,f,v,on,t,zh)=>`<button data-k="${esc(k)}" data-cf="${esc(f)}" data-cv="${esc(v)}" aria-pressed="${!!on}">${esc(t)}${zh?` <small>${esc(zh)}</small>`:''}</button>`;
+const MMT=['5','5-','4+','4','4-','3+','3','2','1','0'],conf=(k,c)=>`<button class="cfb" data-k="${esc(k)}" data-cf="c" aria-pressed="${c==='絕對'}" aria-label="信心">${c==='絕對'?'絕對':'參考'}</button>`;
+function ckItem(d,x){const k=d.k,it=x.pe[k]||{},ft=(ph='補充文字')=>inp(k,'f',it.f||'',ph,'w');let h='';
+  if(d.t==='s'||d.t==='cons'){h=`<div class="chips">${d.o.map(o=>chip(k,'v',o[0],it.v===o[0],o[0],o[1])).join('')}</div>`;
+    if(d.t==='cons')h+=`<div class="ln2"><span>GCS</span>${[['E',['4','3','2','1','C']],['V',['5','4','3','2','1','T']],['M',['6','5','4','3','2','1']]].map(([f,L])=>`<label>${f}${sel1(k,f,it[f]||'',L,'GCS '+f)}</label>`).join('')}</div>`;if(d.ft)h+=ft()}
+  else if(d.t==='m')h=`<div class="chips">${d.o.map(o=>chip(k,'m',o[0],(it.m||[]).includes(o[0]),o[0],o[1])).join('')}</div>`+(d.ft?ft():'');
+  else if(d.t==='lr')h=`<div class="ln2">${[['L','左'],['R','右']].map(([f,z])=>`<label>${z}${sel1(k,f,it[f]||'',['+','-','±'],k+' '+z)}</label>`).join('')}</div>`;
+  else if(d.t==='mp')h=`<div class="ln2">${[['UR','右上'],['UL','左上'],['LR','右下'],['LL','左下']].map(([f,z])=>`<label>${z}${sel1(k,f,it[f]||'',MMT,k+' '+z)}</label>`).join('')}</div>`;
+  else if(d.t==='txt')h=inp(k,'v',it.v||'','Skin: dry','w');
+  else if(d.t==='g')h=d.r.map(r=>`<div class="sg"><span>${esc(r[0])} <small>${esc(r[1])}</small></span><div class="chips">${r[2].map(o=>chip(k,'g.'+r[0],o,(it.g||{})[r[0]]===o,o)).join('')}${r[3]?`<label class="mm">${r[3]}${sel1(k,'x.'+r[0],(it.x||{})[r[0]]||'',MMT,r[3])}</label>`:''}</div></div>`).join('')+ft();
+  else if(d.t==='dr')h=(it.md||[]).map((r,i)=>`<div class="dr">${inp(k,`md.${i}.n`,r.n||'','種類(部位)，例如 JP(左腹)','w','list="tubl"')}<label>昨日${inp(k,`md.${i}.y`,r.y||'','ml','ml','inputmode="decimal"')}</label><label>今日${inp(k,`md.${i}.t`,r.t||'','ml','ml','inputmode="decimal"')}</label>${sel1(k,`md.${i}.q`,r.q||'',DEF.color,'性狀')}<button class="danger" data-k="${k}" data-cf="mdx" data-cv="${i}">刪除</button>${r.n?'':'<small class="need">填了管路名稱才會輸出</small>'}</div>`).join('')+
+    `<div class="chips"><button data-k="${k}" data-cf="mda">新增計量管</button></div><div class="dr"><span>不計量</span>${inp(k,'n',it.n||'','Penrose、傷口滲液','w')}<label>量${sel1(k,'a',it.a||'',DEF.amt,'量')}</label><label>性狀${sel1(k,'q',it.q||'',DEF.color,'性狀')}</label></div>`+ft();
+  return `<div class="ci ${has({...it,c:0})?'':'em'}"><div class="ch"><b>${esc(k)} <small>${esc(d.zh)}</small></b>${x.au[k]?`<button class="tg" data-k="${esc(k)}" data-cf="aux">由筆記帶入，取消</button>`:x.cp[k]?`<button class="tg" data-k="${esc(k)}" data-cf="cpx">沿用 ${esc(x.cp[k])}，取消</button>`:''}${/data-x="f"/.test(h)?`<button class="sup" data-sup>補充</button>`:''}${conf(k,it.c)}</div>${h}</div>`}
+const ckDay=k=>{const d=k.split(':')[2];return d[0]==='k'?when(+d.slice(1)):md(d)};
+const prevX=()=>{const p='x:'+cur+':';return [...E[mode].keys()].filter(k=>k.startsWith(p)&&k<ckK&&outX(k)).sort().pop()};
+const ckT=r=>'查房勾選'+(r?`　已填 ${r.n} 題`:'');
+function drawCk(){const b=$('ck');if(!b)return;const x=getX(),r=outX(),pv=prevX(),tb=x.tubes,n=s=>{const c=DEF.pe.filter(d=>!!d.S===s&&r&&r.o.pe&&r.o.pe[d.k]).length;return c?`　已填 ${c} 題`:''},a=b.contains(document.activeElement)?[...b.querySelectorAll('button,summary')].indexOf(document.activeElement):-1;
+  b.innerHTML=sec('ck',ckT(r),`${pv?`<div class="row"><button data-cf="cp">沿用上次（${ckDay(pv)}）</button></div>`:''}`+
+    sec('med','PE 內科區'+n(false),DEF.pe.filter(d=>!d.S).map(d=>ckItem(d,x)).join(''))+sec('sur','PE 外科區'+n(true),DEF.pe.filter(d=>d.S).map(d=>ckItem(d,x)).join(''))+
+    `<div class="ci"><div class="ch"><b>Tubes <small>管路</small></b>${conf('tubes',tb.c)}</div><div class="chips">${DEF.tubes.map(t=>chip('tubes','m',t,(tb.m||[]).includes(t),t)).join('')}</div>${inp('tubes','o',tb.o||'','其他管路','w')}</div>
+    <div class="chips">${chip('','diet','',x.diet,'顯示 Diet')}${chip('','io','',x.io,'顯示 I/O')}</div>${r?'<div class="row"><button class="danger" data-cf="clr">全部清除</button></div>':''}`)+
+    `<datalist id="tubl">${['Hemovac','Mini-Homovac','J-P drain','Chest tube','pig-tail','PCN','Rubber drain(R-D)','T-tube','EVD','lumbar drain','VAC'].map(t=>`<option value="${t}">`).join('')}</datalist>`;
+  if(a>=0){const e=b.querySelectorAll('button,summary')[a];if(e)e.focus({preventScroll:true})}}
+// 手動改過的欄位不再算是帶入或沿用
+function edit(o,k,f,v){if(k==='tubes'){o.tubes[f]=v;return}const it=o.pe[k]=o.pe[k]||{},p=f.split('.'),l=p.pop();let t=it;for(const s of p)t=t[s]=t[s]||{};t[l]=v;delete o.cp[k];
+  const u=o.au[k];if(u){if(p[0]==='g'){if(u.g)delete u.g[l]}else if(f in u)delete u[f]}}
+const flushC=()=>{clearTimeout(cT);if(!cP.size)return;const P=[...cP.values()];cP.clear();setX(o=>P.forEach(([k,f,v])=>edit(o,k,f,v)))};
+function ckClick(b){const {k,cf,cv}=b.dataset;flushC();
+  if(cf==='clr')return twice(b,()=>{put([[ckK,null]]);drawCk();drawOp()});
+  if(cf==='mdx')return twice(b,()=>{setX(o=>{o.pe[k].md.splice(+cv,1)});drawCk();drawOp()});
+  setX(o=>{const it=k==='tubes'?o.tubes:o.pe[k]||{};
+    if(cf==='cp'){const pv=prevX(),x=getX(pv);if(!pv)return;for(const j in x.pe)if(!o.pe[j]){o.pe[j]=x.pe[j];(o.pe[j].md||[]).forEach(r=>{delete r.y;delete r.t});o.cp[j]=ckDay(pv)}
+      if(!has(o.tubes))o.tubes=x.tubes;o.diet=o.diet||x.diet;o.io=o.io||x.io}
+    else if(cf==='diet'||cf==='io')o[cf]=!o[cf];
+    else if(cf==='c'){const c=it.c==='絕對'?'參考':'絕對';if(k==='tubes')o.tubes.c=c;else (o.pe[k]=it).c=c}
+    else if(cf==='aux'){const u=o.au[k];if(it.v===u.v)delete it.v;if(it.f===u.f)delete it.f;if(u.m)it.m=(it.m||[]).filter(m=>!u.m.includes(m));for(const g in u.g||{})if((it.g||{})[g]===u.g[g])delete it.g[g];delete o.au[k]}
+    else if(cf==='cpx'){delete o.pe[k];delete o.cp[k]}
+    else if(cf==='mda'){(o.pe[k]=it).md=[...(it.md||[]),{n:''}]}
+    else if(cf==='m'){const m=it.m||[],on=m.includes(cv),u=o.au[k];if(k==='tubes'){o.tubes.m=on?m.filter(x=>x!==cv):DEF.tubes.filter(x=>x===cv||m.includes(x));return}
+      const L=DEF.pe.find(d=>d.k===k).o.map(x=>x[0]);(o.pe[k]=it).m=on?m.filter(x=>x!==cv):L.filter(x=>x===cv||m.includes(x));delete o.cp[k];if(u&&u.m)u.m=u.m.filter(x=>x!==cv)}
+    else{const p=cf.split('.'),v=p[1]?(it.g||{})[p[1]]:it.v;edit(o,k,cf,v===cv?'':cv)}});
+  drawCk();drawOp()}
+// 點片語時帶入對應的題目；只補空白或取代先前帶入的值，手動填的不動
+const CLASH={Extremity:[['normal'],['cyanosis','edema','amputation','redness','swelling','cold','pulse decreased','pulse absent']],Abdomen:[['soft'],['rigid']]};
+function autoX(w){const r=DEF.map[w];if(!r||!$('ck'))return;flushC();setX(o=>{const it=o.pe[r.k]=o.pe[r.k]||{},u=o.au[r.k]=o.au[r.k]||{};
+    for(const f of ['v','f'])if(r[f]&&(!it[f]||(f==='v'&&it.v===u.v))){it[f]=r[f];u[f]=r[f]}
+    for(const g in r.g||{}){it.g=it.g||{};u.g=u.g||{};if(!it.g[g]||it.g[g]===u.g[g])it.g[g]=u.g[g]=r.g[g]}
+    for(const m of r.m||[]){it.m=it.m||[];u.m=u.m||[];if(it.m.includes(m))continue;const C=CLASH[r.k]||[],i=C.findIndex(c=>c.includes(m)),bad=i<0?[]:C[1-i];
+      if(it.m.some(x=>bad.includes(x)&&!u.m.includes(x)))continue;const L=DEF.pe.find(d=>d.k===r.k).o.map(x=>x[0]);it.m=L.filter(x=>x===m||(it.m.includes(x)&&!bad.includes(x)));u.m=[...u.m.filter(x=>!bad.includes(x)),m]}
+    if(!has(u))delete o.au[r.k]});drawCk();drawOp()}
+function wireCk(){ckK=ckKey();const b=$('ck');
+  b.onclick=e=>{const t=e.target.closest('[data-cf],[data-sup]');if(!t)return;if('sup' in t.dataset){const c=t.closest('.ci');c.classList.add('sf');c.querySelector('[data-x=f]').focus()}else ckClick(t)};
+  b.oninput=e=>{const {k,x}=e.target.dataset;if(!x)return;cP.set(k+'|'+x,[k,x,e.target.value]);clearTimeout(cT);cT=setTimeout(()=>{flushC();drawOp()},600)};
+  b.onchange=e=>{if(!e.target.dataset.x)return;flushC();const s=e.target.closest('.ci');b.querySelector('[data-o=ck]>summary').textContent=ckT(outX());if(s&&e.target.dataset.k!=='tubes')s.classList.toggle('em',!has({...getX().pe[e.target.dataset.k],c:0}));const g=s&&s.querySelector('.tg');if(g&&!getX().au[e.target.dataset.k])g.remove();if(/^md\.\d+\.n$/.test(e.target.dataset.x)){const m=e.target.closest('.dr').querySelector('.need');if(m)m.hidden=!!e.target.value.trim()}drawOp()};
+  drawCk();drawOp()}
+
+// ---------- 輸出：只有筆記時為純文字；含查房勾選時為 MGW1，貼到機器鵝書籤 ----------
+let oN=true,oX=true,oV=false,oR='t';
+const pack=(head,mid,j)=>[head,...(mid?[mid]:[]),'MGW1 '+JSON.stringify(j),'【機器鵝結束】'].join('\n');
+function outText(id){const p=get('p:'+id),L=notes(id).filter(n=>(oR==='a'||n.at>=since())&&(n.kind==='vs'?oV:oN)),x=oX?outX(ckK):null,mix=oN||x,T=L.map(n=>n.kind==='vs'&&mix?{...n,t:'主治交代：'+n.t}:n);
+  if(!x)return copyText(p,T);const body=copyText(p,T).split('\n').slice(1).join('\n');
+  return pack('【機器鵝查房】'+[p.bed,p.chart,p.name].filter(Boolean).join(' '),body,{t:'round',d:day(now()),...(p.chart?{c:p.chart}:{}),n:p.name,v:VER,...x.o})}
+function drawOp(){const b=$('op');if(!b)return;const L=notes(cur).filter(n=>oR==='a'||n.at>=since()),v=L.filter(n=>n.kind==='vs').length,n=L.length-v,x=outX(ckK),t=(k,on,l,c)=>`<button data-ok="${k}" aria-pressed="${on&&!!c}" ${c?'':'disabled'}>${l}${c?' '+c:''}</button>`;
+  b.innerHTML=`<h3>輸出</h3><div class="chips">${t('n',oN,'筆記',n)}${t('x',oX,'查房勾選',x?x.n:0)}${t('v',oV,'主治交代',v)}</div><div class="row"><div class="seg"><button data-or="t" aria-pressed="${oR==='t'}">${mode==='d'?'本班':'今日'}</button><button data-or="a" aria-pressed="${oR==='a'}">全部筆記</button></div><button class="main" data-cp ${(oN&&n)||(oX&&x)||(oV&&v)?'':'disabled'}>複製</button></div><p class="sub" id="odr">${$('nt')&&$('nt').value.trim()?'有內容尚未存檔，不會輸出。':''}</p>`}
 // 複製格式：床號 病歷號 姓名，之後每筆為時間一行、原文照抄，由早到晚；主治交代不混入
 function copyText(p,L){L=[...L].reverse();return L.length?[[p.bed,p.chart,p.name].filter(Boolean).join(' '),...L.flatMap(n=>[when(n.at).replace(/^(\d+)\/(\d+)/,(m,a,b)=>z(a)+'/'+z(b)),n.t])].join('\n'):''}
-const pick=(id,w)=>notes(id).filter(n=>w==='v'?n.kind==='vs':n.kind!=='vs'&&(w==='a'||n.at>=since()));
+const pick=id=>notes(id).filter(n=>n.kind!=='vs'&&n.at>=since());
 async function copy(b,t,none){const l=b.dataset.l||(b.dataset.l=b.textContent);let m=none;if(t)try{await navigator.clipboard.writeText(t);m='已複製'}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();m=document.execCommand('copy')?'已複製':'無法複製';a.remove()}b.textContent=m;setTimeout(()=>b.isConnected&&(b.textContent=l),1800)}
 function drawNotes(){cur='_g';const w=mode==='d'?'本班':'今日',P=pts().filter(p=>notes(p.id).length);
   $('v-notes').innerHTML=`<h2>一般筆記</h2>`+noteBox('_g')+`<div id="nl"></div><h2>各床${w}筆記</h2><div class="row"><button data-cpall>複製各床${w}筆記</button></div>`+
    (P.map(p=>{const L=notes(p.id).filter(n=>n.at>=since());return L.length?`<div class="n"><a href="#bed-${esc(p.r)}"><b>${esc(p.bed)} ${esc(p.name)}</b></a>${L.reverse().map(n=>`<p>${n.kind==='vs'?'〔主治〕':''}<span class="sub">${when(n.at)}</span>\n${esc(n.t)}</p>`).join('')}</div>`:''}).join('')||`<p class="sub">${w}尚無筆記。</p>`);
   wireBox('_g');drawNL('_g')}
+
+// ---------- 接病人：a:病人，值為 { 題目: { c:[選項], t:補充, a:1 由主訴帶入 } }。未問的題不存在，也不輸出 ----------
+const ADM=self.MGADM;let aF=new Map,aT=0,aR='';
+// 專科、表單、住院日先照清單帶入（d:1），不算已填；自己選過就以自己選的為準。表單的判斷和 Admission prompt 相同：小兒科用小兒版
+function aDef(p){const o={},dp=(p||{}).dept||'',ag=String((p||{}).age||''),y=ag.match(/(\d+)\s*(Y|歲)/i),m=ag.match(/\d+\s*(M|D|個月|月|天)/i),put1=(k,v)=>{if(v)o['基本/'+k]={...v,d:1}};
+  const sp=/外|骨|泌尿/.test(dp)?'外科':/兒/.test(dp)?'兒科':/內|心臟|腎|胸腔|腫瘤|血液|感染|風濕/.test(dp)?'內科':dp?'其他':'',f=dp?(/兒/.test(dp)?'小兒':'成人'):y?(+y[1]<18?'小兒':'成人'):m?'小兒':'';
+  put1('專科',sp&&{c:[sp]});put1('表單',f&&{c:[f]});const a=String((p||{}).adm||''),full=a.match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/),md0=a.match(/(\d{1,2})\/(\d{1,2})/),ref=(p||{}).date||day(now());let d='';
+  if(full)d=`${full[1]}-${z(full[2])}-${z(full[3])}`;else if(md0){const t=z(md0[1])+'-'+z(md0[2]);d=(+ref.slice(0,4)-(t>ref.slice(5)?1:0))+'-'+t}put1('住院日',d&&{t:d});return o}
+const aRaw=()=>get('a:'+cur)||{},aVof=id=>({...aDef(get('p:'+id)),...(get('a:'+id)||{})}),aV=()=>aVof(cur);
+const aHas=v=>!!v&&((v.c||[]).length>0||!!(v.t||'').trim());
+const flushA=()=>{clearTimeout(aT);if(!aF.size)return;const P=[...aF];aF=new Map;setA(o=>P.forEach(([k,t])=>{const v=o[k]=o[k]||{};v.t=t;delete v.a}))};
+function setA(f){const o=clone(aRaw());f(o);for(const k in o)if(!aHas(o[k]))delete o[k];put([['a:'+cur,Object.keys(o).length?o:null]])}
+const aSp=v=>((v['基本/專科']||{}).c||[])[0]||'',kid=v=>{const f=((v['基本/表單']||{}).c||[])[0];return f?f==='小兒':aSp(v)==='兒科'};
+const aSecs=v=>ADM.S.filter(s=>!s.f||(s.f==='k')===kid(v));
+const aGrp=(s,v)=>s.G.filter(g=>!g.sur||aSp(v)==='外科');
+const aKey=(s,g,q)=>s.s+(s.f==='k'?'兒':'')+'/'+(g?g.g+'/':'')+q.k;
+const aShow=(s,q,v)=>{const x=(n)=>((v[s.s+'/'+n]||{}).c||[])[0];return q.if?x(q.if[0])===q.if[1]:true};
+const aItems=(s,v)=>s.G?aGrp(s,v).flatMap(g=>g.q.map(q=>[aKey(s,g,q),q,g])):s.q.filter(q=>aShow(s,q,v)).map(q=>[aKey(s,null,q),q,null]);
+function aText(q,x){if(!aHas(x))return '';const c=x.c||[],t=(x.t||'').trim().replace(/\s*\n\s*/g,'；');
+  if(q.t==='tri')return c[0]==='有'&&t?'有，'+t:c[0]||'';if(q.t==='dur')return t&&c[0]?t+' '+c[0]:'';return [c.join('、'),t].filter(Boolean).join('，')}
+const aN=(s,v)=>aItems(s,v).filter(([k,q])=>!(v[k]||{}).d&&aText(q,v[k])).length;
+function admText(id){const p=get('p:'+id),v=aVof(id),L=[];
+  aSecs(v).forEach(s=>aItems(s,v).forEach(([k,q,g])=>{const t=aText(q,v[k]);if(t&&!v[k].d&&!/^基本\/(專科|住院日)$/.test(k))L.push(`${s.s}／${g?g.g+' / ':''}${q.k}：${t}`)}));
+  const d=(v['基本/住院日']||{}).t,sp=aSp(v);if(!L.length)return '';
+  return pack('【機器鵝接病人】'+[p.bed,p.chart,p.name].filter(Boolean).join(' '),L.join('\n'),{t:'adm',...(d?{d}:{}),...(p.chart?{c:p.chart}:{}),n:p.name,v:VER,...(sp?{spec:sp}:{})})}
+function aItem(k,q,x){x=x||{};const c=x.c||[],bt=(o,l)=>`<button data-a="${esc(k)}" data-av="${esc(o)}" aria-pressed="${c.includes(o)}">${esc(l||o)}</button>`,
+    tx=(ph,ty='text',at='')=>`<input type="${ty}" class="w" data-at="${esc(k)}" value="${esc(x.t||'')}" placeholder="${esc(ph||'')}" aria-label="${esc(q.k+' '+(ph||''))}" autocomplete="off" autocapitalize="off" ${at}>`,tag=x.a?'<small class="tg2">由主訴帶入</small>':x.d?'<small class="tg2">由清單帶入</small>':'';
+  if(q.t==='tri')return `<div class="ai tri"><div class="al"><span>${esc(q.k)}${tag}</span><div class="seg">${bt('有')}${bt('否認')}</div></div>${c[0]==='有'?tx(q.ph||'補充'):''}</div>`;
+  if(q.t==='sel')return `<div class="ai">${q.nl?`<div class="chips"><button data-an="${esc(k)}" aria-pressed="${c[0]===q.nl}">${esc(q.nl)}</button></div>`:''}<div class="al"><span>${esc(q.k)}</span><select data-as="${esc(k)}" aria-label="${esc(q.k)}"><option value="">未問</option>${q.o.map(o=>`<option ${c[0]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div></div>`;
+  if(q.t==='date')return `<div class="ai"><div class="al"><span>${esc(q.k)}${tag}</span>${tx('','date')}</div></div>`;
+  if(q.t==='dur')return `<div class="ai"><div class="al"><span>${esc(q.k)}</span>${tx('數字','text','inputmode="decimal"')}</div><div class="chips">${q.o.map(o=>bt(o)).join('')}</div></div>`;
+  if(q.t==='ta')return `<div class="ai"><span class="lb">${esc(q.k)}</span><textarea rows="2" data-at="${esc(k)}" aria-label="${esc(q.k)}">${esc(x.t||'')}</textarea></div>`;
+  if(q.t==='tx')return `<div class="ai"><div class="al"><span>${esc(q.k)}</span>${tx(q.ph)}</div></div>`;
+  return `<div class="ai"><span class="lb">${esc(q.k)}${tag}${q.max?` <small>最多 ${q.max} 個</small>`:''}</span>${q.o.length?`<div class="chips">${q.o.map(o=>bt(o)).join('')}</div>`:''}${q.t==='pe'||q.ph?tx(q.ph||'其他發現'):''}</div>`}
+const aTi=(t,n)=>t+(n?`　已填 ${n} 題`:'');
+function drawAdm(r){const v0=$('v-adm');if(r==='new'){cur=null;v0.innerHTML=`<h2>接病人</h2><form class="pw" id="nf"><label for="nc">病歷號</label><input id="nc" required autocomplete="off" autocapitalize="characters"><label for="nb2">床號</label><input id="nb2" required autocomplete="off" placeholder="例如 11D 05-1"><label for="nn">姓名</label><input id="nn" required autocomplete="off"><button class="main">開始</button></form>`;
+    $('nf').onsubmit=e=>{e.preventDefault();const ch=$('nc').value.trim().toUpperCase(),c=ch.replace(/[^\w-]/g,'');if(!c)return;const o=get('p:c'+c),p=o&&!o.out?o:{...(o||{r:uid(),age:'',vs:'',dept:'',adm:'',one:''}),chart:o?o.chart:ch,bed:$('nb2').value.trim(),name:$('nn').value.trim(),out:0};if(p!==o)put([['p:c'+c,p]]);location.replace('#adm-'+p.r)};return}
+  const p=pts().find(x=>x.r===r);if(!p){location.hash='#list';return}cur=p.id;aR=r;const v=aV(),ae=document.activeElement,B=v0.contains(ae)?[...v0.querySelectorAll('button,summary')].indexOf(ae):-1;
+  const bulk=(s,g)=>`<div class="row"><button data-ab="${esc(s.s+'|'+(g?g.g:''))}">${g?'其餘都問過，皆否認':'其餘疾病都問過，皆否認'}</button></div>`;
+  v0.innerHTML=`<div class="sticky bar"><div class="top"><a class="btn" href="#bed-${esc(p.r)}">回單床</a><div class="who">${esc(p.bed)} ${esc(p.name)}<small>接病人</small></div></div></div>`+
+   aSecs(v).map(s=>{const o='a'+ADM.S.findIndex(x=>x.s===s.s),h=s.G?aGrp(s,v).map((g,i)=>sec(o+'.'+g.g,aTi(esc(g.g),g.q.filter(q=>aText(q,v[aKey(s,g,q)])).length),g.q.map(q=>aItem(aKey(s,g,q),q,v[aKey(s,g,q)])).join('')+(s.bulk?bulk(s,g):''),!!g.sur)).join(''):s.q.map((q,i)=>(aShow(s,q,v)?aItem(aKey(s,null,q),q,v[aKey(s,null,q)]):'')+(s.bulk===i+1?bulk(s):'')).join('');return sec(o,aTi(s.s,aN(s,v)),h,!!s.on)}).join('')+
+   `<div id="ao"></div><div class="row"><button class="danger" data-aclr>清空接病人內容</button></div>`;
+  if(B>=0){const e=v0.querySelectorAll('button,summary')[B];if(e)e.focus({preventScroll:true})}drawAo()}
+function drawAo(){const t=admText(cur),n=t?t.split('\n').length-3:0;$('ao').innerHTML=`<div class="row"><button class="main" data-acp ${t?'':'disabled'}>複製給機器鵝${n?`（${n} 題）`:''}</button></div>`+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')}
+function aHead(){const v=aV();$('v-adm').querySelectorAll('details[data-o^=a]').forEach(d=>{const [i,g]=d.dataset.o.slice(1).split(/\.(.*)/),n=(ADM.S[i]||{}).s,s=aSecs(v).find(x=>x.s===n);if(!s)return;const G=g&&s.G.find(x=>x.g===g);if(g&&!G)return;d.firstElementChild.textContent=G?aTi(g,G.q.filter(q=>aText(q,v[aKey(s,G,q)])).length):aTi(s.s,aN(s,v))})}
+function aTap(k,o){flushA();const v=aV(),[s,q]=(()=>{for(const s of aSecs(v))for(const [kk,q] of aItems(s,v))if(kk===k)return [s,q];return []})();if(!q)return;
+  setA(a=>{const x=a[k]=a[k]||{},c=x.c||[],on=c.includes(o),x0=q.t==='pe'?(q.n?q.o[0]:''):q.x0?q.o[0]:'';delete x.a;
+    if(q.t==='cm'||q.t==='pe'){if(!on&&q.max&&c.length>=q.max)return;x.c=on?c.filter(y=>y!==o):o===x0?[o]:q.o.filter(y=>y===o||(c.includes(y)&&y!==x0))}else x.c=on?[]:[o];
+    if(q.t==='tri'&&x.c[0]!=='有')delete x.t;
+    if(k==='主訴/症狀'){const want=new Set(x.c.map(y=>ADM.L[y]).filter(Boolean).map(y=>'系統檢視/'+y)); // 症狀帶進系統檢視；已回答的不動，取消症狀時收回
+      for(const j in a)if(a[j].a&&!want.has(j)&&!(a[j].t||'').trim())delete a[j];for(const j of want)if(!aHas(a[j]))a[j]={c:['有'],a:1}}});
+  drawAdm(aR)}
+// 菸、檳榔選「從未」時三題一起填；改成別的答案時，另外兩題的「從未」一併清掉
+function aSel(k,val){const S=ADM.S.find(s=>k.startsWith(s.s+'/')),q=S.q.find(q=>S.s+'/'+q.k===k);setA(o=>{o[k]={c:val?[val]:[]};if(!q.nl)return;for(const n of q.nv.slice(1)){const j=S.s+'/'+n;if(val===q.nl)o[j]={c:[val]};else if(((o[j]||{}).c||[])[0]===q.nl)delete o[j]}})}
+$('v-adm').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.a)aTap(d.a,d.av);
+  else if(d.an){flushA();aSel(d.an,b.getAttribute('aria-pressed')==='true'?'':b.textContent);drawAdm(aR)}
+  else if('acp' in d){flush();copy(b,admText(cur),'沒有內容')}
+  else if('aclr' in d)twice(b,()=>{aF=new Map;put([['a:'+cur,null]]);drawAdm(aR)});
+  else if(d.ab)twice(b,()=>{flushA();const [n,g]=d.ab.split('|'),v=aV(),s=aSecs(v).find(s=>s.s===n);setA(a=>(g?s.G.find(x=>x.g===g).q:s.q.slice(0,s.bulk)).forEach(q=>{const k=aKey(s,g?{g}:null,q);if(q.t==='tri'&&q.k!=='Others'&&!aHas(a[k]))a[k]={c:['否認']}}));drawAdm(aR)})};
+$('v-adm').oninput=e=>{const k=e.target.dataset.at;if(!k)return;aF.set(k,e.target.value);clearTimeout(aT);aT=setTimeout(()=>{flushA();aHead();drawAo()},600)};
+$('v-adm').onchange=e=>{const k=e.target.dataset.as;if(k){flushA();aSel(k,e.target.value);drawAdm(aR)}else if(e.target.dataset.at){flushA();aHead();drawAo()}};
 
 // ---------- 匯入：先列出差異，確定後才更新 ----------
 let plan=null;
@@ -260,7 +413,7 @@ function drawPlan(){$('im1').hidden=!!plan;$('im2').hidden=!plan;if(!plan)return
   const row=(x,i,f)=>`<div class="cf ${f?'first':''}"><div><b>${esc(x.p.bed)} ${esc(x.p.name)}</b> <span class="sub">${esc(x.p.chart||'無病歷號')}${x.g==='both'&&x.old.bed!==x.p.bed?`，原床號 ${esc(x.old.bed)}`:''}${x.g==='add'&&x.old?'，曾移出，加入後筆記會接回':''}</span></div>`+
     (x.g==='ask'?`<select data-ask="${i}" aria-label="${esc(x.p.name)} 對應"><option value="">請選擇</option><option value="a" ${x.c==='a'?'selected':''}>加入為新病人</option>${X.filter(y=>y.g==='old').map(y=>`<option value="${esc(y.id)}" ${x.c===y.id?'selected':''} ${paired.has(y.id)&&x.c!==y.id?'disabled':''}>是 ${esc(y.p.bed)} ${esc(y.p.name)}，更新</option>`).join('')}<option value="k" ${x.c==='k'?'selected':''}>不加入</option></select>`
      :`<div class="seg">${CH[x.g].map(c=>`<button data-c="${c[0]}" data-i="${i}" class="${c[2]||''}" aria-pressed="${x.c===c[0]}">${c[1]}</button>`).join('')}</div>`)+'</div>';
-  const grp=(g,t)=>{const L=X.map((x,i)=>[x,i]).filter(([x])=>x.g===g&&!(g==='old'&&paired.has(x.id)));return L.length?`<h2>${t}　${L.length} 位</h2>`+L.map(([x,i],j)=>row(x,i,!j)).join(''):''};
+  const grp=(g,t)=>{const L=X.map((x,i)=>[x,i]).filter(([x])=>x.g===g&&!(g==='old'&&paired.has(x.id)));const h=L.map(([x,i],j)=>row(x,i,!j)).join(''),k=L.filter(([x])=>x.c==='k').length;return !L.length?'':g==='both'||(g==='add'&&L.length>8)?sec(g==='both'?'imb':'ima',`${t}　${L.length} 位${g==='both'?(k?`，${k} 位不更新`:'，都更新'):k?`，${k} 位不加入`:'，都加入'}`,h):`<h2>${t}　${L.length} 位</h2>`+h};
   const nu=cnt(x=>x.c==='u'||(x.g==='ask'&&x.c&&x.c!=='a'&&x.c!=='k')),na=cnt(x=>x.c==='a'),no=cnt(x=>x.c==='o'),wait=cnt(x=>x.g==='ask'&&!x.c);
   $('im2').innerHTML=`<h2>確認 ${md(o.day)} 的清單（${mode==='m'?'主責':'值班'}）</h2>`+(o.warn?`<div class="msg err">${esc(o.warn)}</div>`:'')+(o.day!==day(now())?`<div class="msg">這份清單的日期是 ${md(o.day)}，不是今天。</div>`:'')+
    `<div class="row"><button data-bulk="all">全部照新的</button><button data-bulk="add">只補新的</button></div>`+
@@ -320,12 +473,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if('go' in d)location.hash='#bed-'+d.go;
   else if(d.jump){const x=$(d.jump);x.open=true;scrollTo({top:x.getBoundingClientRect().top+scrollY-document.querySelector('#v-bed .sticky').offsetHeight-6})}
   else if('open' in d){open=!open;drawNL(cur)}
+  else if(d.ln){longN.has(d.ln)?longN.delete(d.ln):longN.add(d.ln);drawNL(cur)}
   else if(d.en){edN=d.en;drawNL(cur);$('et').focus()}
   else if('ex' in d){edN='';drawNL(cur)}
   else if(d.es){const v=$('et').value.replace(/\s+$/,''),n=get(d.es);edN='';if(n&&v.trim()&&v!==n.t)put([[d.es,{...n,t:v,ed:now()}]]);drawNL(cur)}
   else if(d.dn)twice(b,()=>{put([[d.dn,null]]);drawNL(cur)});
-  else if(d.cp){const p={...get('p:'+cur)};copy(b,copyText(p,pick(cur,d.cp)),d.cp==='t'?(mode==='d'?'本班尚無筆記':'今日尚無筆記'):'尚無筆記')}
-  else if('cpall' in d)copy(b,pts().map(p=>copyText(p,pick(p.id,'t'))).filter(Boolean).join('\n\n'),'尚無筆記');
+  else if('cp' in d){flush();copy(b,outText(cur),'沒有內容')}
+  else if(d.ok){if(d.ok==='n')oN=!oN;else if(d.ok==='x')oX=!oX;else oV=!oV;drawOp()}
+  else if(d.or){oR=d.or;drawOp()}
+  else if('cpall' in d)copy(b,pts().map(p=>copyText(p,pick(p.id))).filter(Boolean).join('\n\n'),'尚無筆記');
   else if('shift' in d)twice(b,()=>{put([['epoch',{id:'k'+now(),at:now()}]]);drawList()});
   else if('pick' in d){sel=new Set;undo=null;drawList()}
   else if('pickx' in d){sel=null;drawList()}
@@ -338,19 +494,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.back){put([['p:'+d.back,{...get('p:'+d.back),out:0}]]);drawOut()}
   else if(d.kill)twice(b,()=>{kill(d.kill);drawOut()});
   else if(d.lo)d.lo==='all'?twice(b,()=>logout(true)):logout()});
-const pos={};let at='',lastY=0;const VW=['list','bed','notes','import','out','set'];
-const here=()=>{const h=location.hash.slice(1);return /^bed-\w+$/.test(h)?['bed',h]:VW.includes(h)&&h!=='bed'?[h,h]:['list','list']};
-function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(v==='notes')drawNotes();if(v==='out')drawOut();if(v==='set')drawSet();if(v==='import')drawPlan()}
+const pos={};let at='',lastY=0;const VW=['list','bed','adm','notes','import','out','set'];
+const here=()=>{const h=location.hash.slice(1);return /^(bed|adm)-\w+$/.test(h)?[h.slice(0,3),h]:VW.includes(h)&&h!=='bed'&&h!=='adm'?[h,h]:['list','list']};
+function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(v==='adm')drawAdm(h.slice(4));if(v==='notes')drawNotes();if(v==='out')drawOut();if(v==='set')drawSet();if(v==='import')drawPlan()}
 function route(){flush();const [v,h]=here();document.body.className=mode==='d'?'duty':'';document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#1f3a60';
-  $('login').hidden=!!auth;$('nav').hidden=$('mode').hidden=!auth;for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','notes','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
+  $('login').hidden=!!auth;$('nav').hidden=$('mode').hidden=!auth;for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','notes','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));if(!auth){at='';setup();return}
-  const nw=at!==mode+h;if(nw){if(at)pos[at.slice(1)]=lastY;edN='';open=false;edP=false;if(v!=='list')sel=undo=null;if(v!=='notes'&&v!=='bed')cur=null;if(v==='bed'||v==='notes')cat='常用'}
-  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||(v==='bed'&&a.hash==='#list');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
-  draw(v,h);if(nw){at=mode+h;scrollTo(0,v==='list'?pos.list||0:v==='bed'?document.querySelector('header').offsetHeight+13:0);
+  const nw=at!==mode+h;if(nw){if(at)pos[at.slice(1)]=lastY;edN='';open=false;edP=false;if(v!=='list')sel=undo=null;if(v!=='notes'&&v!=='bed'&&v!=='adm')cur=null;if(v==='bed'||v==='notes')cat='常用'}
+  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||((v==='bed'||v==='adm')&&a.hash==='#list');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  draw(v,h);if(nw){at=mode+h;scrollTo(0,v==='list'?pos.list||0:v==='bed'||h.startsWith('adm-')&&h!=='adm-new'?document.querySelector('header').offsetHeight+13:0);
     if(v==='bed'&&terms().length){const m=$('v-bed').querySelector('mark');if(m)m.scrollIntoView({block:'center'})}}}
 // 其他裝置的變更進來時重畫，但不打斷正在輸入的框
-function refresh(){if(!auth)return;const [v]=here(),a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.id!=='q';$('upd').textContent=get('stamp')||'';
-  if(v==='import'||v==='set')return;if(edN||typing||dSave){if(v==='bed'){if($('bf'))$('bf').innerHTML=flags(cur);if(!edN)drawNL(cur)}return}
+function refresh(){if(!auth)return;const [v,h0]=here(),a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.id!=='q';$('upd').textContent=get('stamp')||'';
+  if(v==='import'||v==='set')return;if(edN||typing||dSave||aF.size||h0==='adm-new'){if(v==='bed'){if($('bf'))$('bf').innerHTML=flags(cur);if(!edN)drawNL(cur)}return}
   const y=scrollY,c=cat,ep0=edP,o=open;route();cat=c;edP=ep0;open=o;if(v==='bed'||v==='notes'){fill(cur);drawNL(cur)}scrollTo(0,y)}
 addEventListener('scroll',()=>{if(at===mode+here()[1])lastY=scrollY},{passive:true});addEventListener('hashchange',route);
 $('ver').textContent='版本 '+VER;
