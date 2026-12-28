@@ -170,3 +170,5 @@ a.btn{text-decoration:none}.count .btn{padding:4px 12px;font-size:15px}
 .pv{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
 /* 沒填的題先不顯示補充欄，按「補充」才出現 */
 .ci.em:not(.sf) [data-x=f],.ci.sf .sup,.ci:not(.em) .sup{display:none}
+#op .no{margin:8px 0 0;font-size:15px}#op details{margin:10px 0 0;background:#fff}#rows .ward+.cf{border-top:0}#rows .cf+.count,#rows .cf+.msg{margin-top:14px}
+#op [data-cpall]{flex:1 1 220px}#rows .cf+p{margin-top:14px}
