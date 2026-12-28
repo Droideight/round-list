@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261228a', API=self.WARD_API||'';
+const VER='20261228b', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -100,7 +100,7 @@ async function lock(msg,drop){ // 清掉畫面與記憶體；尚未上傳的內�
   flush();const a=auth;if(a&&pend()&&!drop&&!a.trust){try{await Promise.race([busy||doSyncQuiet(),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
   if(auth!==a)return;auth=null;try{sessionStorage.removeItem('t')}catch(e){}await wipeDB();
   if(drop)blank();else SP.forEach(s=>{for(const k of [...E[s].keys()])if(!Q[s].has(k))E[s].delete(k);rev[s]=0});
-  last=0;last1=0;fail=false;q=$('q').value='';plan=null;for(const v of ['rows','shift','v-bed','v-notes','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');route();$('lmsg').innerHTML=msg?`<div class="msg">${esc(msg)}</div>`:''}
+  last=0;last1=0;fail=false;q=$('q').value='';plan=sel=undo=null;for(const v of ['rows','shift','v-bed','v-notes','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');route();$('lmsg').innerHTML=msg?`<div class="msg">${esc(msg)}</div>`:''}
 async function doSyncQuiet(){const ops={};SP.forEach(s=>{if(Q[s].size)ops[s]=[...Q[s]].map(([k,u])=>({k,u,v:E[s].has(k)?E[s].get(k):null}))});const r=await call({op:'sync',t:auth.t,since:{...rev},ops});if(r.ok)SP.forEach(s=>Q[s].clear())}
 const why=r=>r.err==='pw'?`密碼錯誤，還可以試 ${r.left} 次。`:r.err==='locked'?`連續錯誤次數過多，${r.min>=60?Math.ceil(r.min/60)+' 小時':r.min+' 分鐘'}後才能再試。`:r.err==='weak'?'新密碼至少 6 個字。':r.err==='busy'?'後端忙碌中，請再試一次。':'後端發生錯誤，請稍後再試。';
 $('login').onsubmit=async e=>{e.preventDefault();const b=$('lgo'),m=$('lmsg'),trust=$('trust').checked;b.disabled=true;b.textContent='登入中';m.innerHTML='';let r;
@@ -116,7 +116,7 @@ async function setup(){const m=location.hash.match(/^#setup-(\w+)$/);if(!m||auth
   $('v-set').innerHTML='<h2>設定密碼</h2><form class="pw" id="suf"><label for="s1">密碼，至少 6 個字</label><input type="password" id="s1" autocomplete="new-password" minlength="6" required><label for="s2">再輸入一次</label><input type="password" id="s2" autocomplete="new-password" required><button class="main">設定</button></form><div id="sumsg" role="alert"></div>';
   $('suf').onsubmit=async e=>{e.preventDefault();const g=t=>$('sumsg').innerHTML=`<div class="msg err">${esc(t)}</div>`;if($('s1').value!==$('s2').value)return g('兩次輸入的密碼不同。');
     try{const r=await call({op:'init',code:m[1],pw:$('s1').value});if(!r.ok)return g(r.err==='bad'?'這個設定連結已失效，或密碼已經設定過。':why(r));$('v-set').innerHTML='';history.replaceState(null,'',location.pathname);route();$('lmsg').innerHTML='<div class="msg">密碼已設定，請登入。</div>'}catch(x){g('連不到後端，密碼尚未設定。')}}}
-$('mode').onclick=e=>{const m=e.target.dataset.mode;if(!m||m===mode)return;flush();mode=m;try{localStorage.setItem('mode',m)}catch(x){}plan=null;q=$('q').value='';fW=fV=fS='';for(const k in pos)delete pos[k];if(/^#bed-/.test(location.hash))location.hash='#list';else route()};
+$('mode').onclick=e=>{const m=e.target.dataset.mode;if(!m||m===mode)return;flush();mode=m;sel=undo=null;try{localStorage.setItem('mode',m)}catch(x){}plan=null;q=$('q').value='';fW=fV=fS='';for(const k in pos)delete pos[k];if(/^#bed-/.test(location.hash))location.hash='#list';else route()};
 try{mode=localStorage.getItem('mode')==='d'?'d':'m'}catch(e){}
 
 // ---------- 病人、狀態、筆記 ----------
@@ -132,7 +132,7 @@ const flags=id=>`<div class="flags">${FL.map(f=>`<button data-f="${f[0]}" data-p
 const since=()=>mode==='d'&&get('epoch')?get('epoch').at:new Date(new Date(now()).setHours(0,0,0,0)).getTime();
 
 // ---------- 搜尋 ----------
-let q='',fW='',fV='',fS='',shown=[];
+let q='',fW='',fV='',fS='',shown=[],sel=null,undo=null; // sel：批次移出勾選中的病人；undo：剛移出、可復原的病人
 const blockText=b=>b.k==='p'?[b.v]:b.k==='tb'?b.v.map(r=>r.map(c=>lines(c).join('；')).join('　')):b.v;
 function texts(p){const o=[['',[p.bed,p.name,p.chart,p.age,p.dept,p.vs,p.adm,p.one].join(' ')]];
   snap(p).s.forEach(s=>s.b.forEach(b=>blockText(b).forEach(t=>t.trim()&&o.push([s.t,t.replace(/^\s*=>\s*/,'')]))));
@@ -146,6 +146,7 @@ function drawList(){const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter
   if(!wards.includes(fW))fW='';if(!vs.includes(fV))fV='';
   const opt=(a,v,l)=>`<option value="">${l}</option>`+a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
   $('f-ward').innerHTML=opt(wards,fW,'全部病房');$('f-ward').hidden=wards.length<2;$('f-vs').innerHTML=opt(vs,fV,'全部主治');
+  if(sel)for(const i of sel)if(!P.some(p=>p.id===i))sel.delete(i);
   $('f-st').innerHTML='<option value="">全部狀態</option>'+FS.map(x=>`<option value="${x[0]}" ${x[0]===fS?'selected':''}>${x[1]}</option>`).join('');
   const e=get('epoch');$('shift').innerHTML=mode==='d'?`<div class="row"><button data-shift>開始新的一班</button><span class="sub">${e?'本班自 '+when(e.at)+' 起':'尚未開始'}</span></div>`:'';
   const T=terms();let lastW=null,h='';shown=[];
@@ -153,11 +154,19 @@ function drawList(){const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter
     let hits=[];if(T.length){const tx=texts(p),A=tx.map(x=>x[1].toLowerCase());if(!T.every(t=>A.some(a=>a.includes(t))))return;hits=tx.slice(1).filter(x=>T.some(t=>x[1].toLowerCase().includes(t))).slice(0,3)}
     shown.push(p.id);const w=ward(p.bed);if(wards.length>1&&w!==lastW){lastW=w;h+=`<div class="ward">${esc(w||'其他')}</div>`}
     const n=notes(p.id).length,dr=get('d:'+p.id+':n')||get('d:'+p.id+':vs');
-    h+=`<div class="bed"><a href="#bed-${esc(p.r)}"><span class="no">${hl(p.bed,T)}</span><span class="nm">${hl(p.name,T)}</span><span class="sub">${hl(p.age,T)}</span>`+
+    const info=`<span class="no">${hl(p.bed,T)}</span><span class="nm">${hl(p.name,T)}</span><span class="sub">${hl(p.age,T)}</span>`+
       `<span class="one">${hl(p.one,T)}</span><span class="sub">${hl([p.vs,p.adm].filter(Boolean).join('　'),T)}</span>`+
       (n?`<span class="tagn">筆記 ${n}</span>`:'')+(dr?'<span class="tagn">尚未存檔</span>':'')+
-      hits.map(x=>`<span class="hit"><b>${esc(x[0])}</b>　${hl(snip(x[1],T),T)}</span>`).join('')+`</a>${flags(p.id)}</div>`});
-  $('rows').innerHTML=P.length?`<div class="count">${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</div>`+(h||'<p>沒有符合的床。</p>'):`<p>${last||auth.trust?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>`:'資料下載中'}</p>`}
+      hits.map(x=>`<span class="hit"><b>${esc(x[0])}</b>　${hl(snip(x[1],T),T)}</span>`).join('');
+    h+=sel?`<div class="bed"><label class="pk"><input type="checkbox" data-sel="${esc(p.id)}" ${sel.has(p.id)?'checked':''}><span>${info}</span></label></div>`:`<div class="bed"><a href="#bed-${esc(p.r)}">${info}</a>${flags(p.id)}</div>`});
+  if(!P.length)sel=null;
+  $('rows').innerHTML=(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，7 天內可在「已移出」救回。</span><button data-undo>復原</button></div>`:'')+
+    (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${sel?'':`<button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`}</div>`+(h||'<p>沒有符合的床。</p>')+
+     (sel?'<div class="go"><button data-pickx>取消</button><button data-picka></button><button class="main" data-picko></button></div>':''):`<p>${last||auth.trust?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>`:'資料下載中'}</p>`);
+  if(sel)pickBar()}
+function pickBar(){const a=document.querySelector('[data-picka]'),o=document.querySelector('[data-picko]'),hid=[...sel].filter(i=>!shown.includes(i)).length;
+  a.textContent=shown.length&&shown.every(i=>sel.has(i))?'全不選':'全選';a.disabled=!shown.length;delete o.dataset.arm;o.disabled=!sel.size;o.textContent=`移出 ${sel.size} 位${hid?`（${hid} 位未顯示）`:''}`}
+function moveOut(ids){flush();const at=now();put(ids.map(i=>['p:'+i,{...get('p:'+i),out:at}]));sel=null;undo=ids;drawList();scrollTo(0,0)}
 
 // ---------- 單床 ----------
 const hot=t=>esc(t).replace(/(\d{2}(?:\.\d+)?)(?=\s*(?:C\b|°C|℃)?\s*\()/g,(m,v)=>+v>=38&&+v<46?`<span class="ab">${m}</span>`:m); // 體溫 38.0 以上標紅
@@ -224,10 +233,11 @@ function wireBox(id){const t=$('nt');
   $('nsave').onclick=()=>{const v=t.value;if(!v.trim())return;clearTimeout(dT);dSave=null;const at=now(),k=kind();
     put([['n:'+id+':'+uid(),{t:v.replace(/\s+$/,''),at,kind:k}],['d:'+id+':'+k,null]]);t.value='';grow(t);boxState(id,when(at)+' 已存檔');drawNL(id)};
   fill(id)}
+const SHOW=3; // 預設顯示的筆記數
 function noteHTML(n){if(edN===n.k)return `<div class="n ${n.kind==='vs'?'vs':''}"><div class="t">${n.kind==='vs'?'<b>主治</b>':''}<span>${when(n.at)}</span></div><textarea id="et" rows="4" aria-label="編輯筆記">${esc(n.t)}</textarea><div class="save"><span class="un">編輯中，尚未存檔</span><button data-ex>取消</button><button class="main" data-es="${esc(n.k)}">存檔</button></div></div>`;
   return `<div class="n ${n.kind==='vs'?'vs':''}"><div class="t">${n.kind==='vs'?'<b>主治</b>':''}<span>${when(n.at)}${n.ed?'　已編輯':''}</span><button data-en="${esc(n.k)}">編輯</button><button class="danger" data-dn="${esc(n.k)}">刪除</button></div><p>${hl(n.t,terms())}</p></div>`}
-function drawNL(id){const L=notes(id),b=$('nl');if(!b)return;const S=open?L:L.filter((n,i)=>!i||n.k===edN),v=L.some(n=>n.kind==='vs');
-  b.innerHTML=S.map(noteHTML).join('')+(L.length>1?`<div class="row"><button data-open>${open?'只顯示最新一筆':`展開全部 ${L.length} 筆`}</button></div>`:'')+
+function drawNL(id){const L=notes(id),b=$('nl');if(!b)return;const S=open?L:L.filter((n,i)=>i<SHOW||n.k===edN),v=L.some(n=>n.kind==='vs');
+  b.innerHTML=S.map(noteHTML).join('')+(L.length>SHOW?`<div class="row"><button data-open>${open?'只顯示最新三筆':`展開全部 ${L.length} 筆`}</button></div>`:'')+
    (L.length&&id!=='_g'?`<div class="row"><button data-cp="t">複製${mode==='d'?'本班':'今日'}</button><button data-cp="a">複製全部</button>${v?'<button data-cp="v">複製主治</button>':''}</div>`:'');if($('et'))grow($('et'))}
 // 複製格式：床號 病歷號 姓名，之後每筆為時間一行、原文照抄，由早到晚；主治交代不混入
 function copyText(p,L){L=[...L].reverse();return L.length?[[p.bed,p.chart,p.name].filter(Boolean).join(' '),...L.flatMap(n=>[when(n.at).replace(/^(\d+)\/(\d+)/,(m,a,b)=>z(a)+'/'+z(b)),n.t])].join('\n'):''}
@@ -272,7 +282,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)ma
 if(navigator.clipboard&&navigator.clipboard.readText){$('clip').hidden=false;$('clip').onclick=async()=>{try{$('paste').value=await navigator.clipboard.readText()}catch(e){$('imsg').innerHTML='<div class="msg err">瀏覽器不允許讀取剪貼簿，需在上方欄位長按貼上。</div>'}}}
 
 // ---------- 已移出 ----------
-function drawOut(){const L=outs();$('v-out').innerHTML='<h2>已移出</h2><p class="sub">移出滿 7 天後，查房鵝與筆記會自動永久刪除。</p>'+(L.map((p,i)=>{const n=notes(p.id).length,left=Math.max(0,Math.ceil((p.out+7*864e5-now())/864e5));
+function drawOut(){const L=outs();$('v-out').innerHTML='<h2>已移出</h2><p class="sub">移出滿 7 天後，查房鵝與筆記會自動永久刪除。</p>'+(L.length>1?`<div class="row"><button data-backall>救回全部 ${L.length} 位</button></div>`:'')+(L.map((p,i)=>{const n=notes(p.id).length,left=Math.max(0,Math.ceil((p.out+7*864e5-now())/864e5));
   return `<div class="cf ${i?'':'first'}"><div><b>${esc(p.bed)} ${esc(p.name)}</b> <span class="sub">${esc(p.chart||'')}</span><br><span class="sub">${when(p.out)} 移出，剩 ${left} 天${n?`，筆記 ${n} 筆`:''}</span></div><button data-back="${esc(p.id)}">救回</button><button class="danger" data-kill="${esc(p.id)}">永久刪除</button></div>`}).join('')||'<p>目前沒有已移出的病人。</p>')}
 function kill(id){for(const k of [...E[mode].keys()])if(k.split(':')[1]===id&&k!=='p:'+id){E[mode].delete(k);Q[mode].delete(k);const i=mode+'|'+k;store(['ent','q'],(e,q)=>{e.delete(i);q.delete(i)})}put([['p:'+id,null]])}
 
@@ -302,6 +312,7 @@ async function drawOldRec(){const b=$('oldrec');let d;try{d=await oldDB();if(!d)
     const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click()})}catch(e){}finally{if(d)d.close()}}
 
 // ---------- 事件與路由 ----------
+$('rows').onchange=e=>{const i=e.target.dataset.sel;if(i){e.target.checked?sel.add(i):sel.delete(i);pickBar()}};
 $('q').oninput=e=>{q=e.target.value.trim();drawList()};
 $('f-ward').onchange=e=>{fW=e.target.value;drawList()};$('f-vs').onchange=e=>{fV=e.target.value;drawList()};$('f-st').onchange=e=>{fS=e.target.value;drawList()};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!auth)return;const d=b.dataset;
@@ -316,6 +327,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.cp){const p={...get('p:'+cur)};copy(b,copyText(p,pick(cur,d.cp)),d.cp==='t'?(mode==='d'?'本班尚無筆記':'今日尚無筆記'):'尚無筆記')}
   else if('cpall' in d)copy(b,pts().map(p=>copyText(p,pick(p.id,'t'))).filter(Boolean).join('\n\n'),'尚無筆記');
   else if('shift' in d)twice(b,()=>{put([['epoch',{id:'k'+now(),at:now()}]]);drawList()});
+  else if('pick' in d){sel=new Set;undo=null;drawList()}
+  else if('pickx' in d){sel=null;drawList()}
+  else if('picka' in d){const all=shown.every(i=>sel.has(i));shown.forEach(i=>all?sel.delete(i):sel.add(i));document.querySelectorAll('[data-sel]').forEach(x=>x.checked=!all);pickBar()}
+  else if('picko' in d)twice(b,()=>moveOut([...sel]));
+  else if('outall' in d)twice(b,()=>moveOut(pts().map(p=>p.id)));
+  else if('undo' in d){const L=undo.filter(i=>(get('p:'+i)||{}).out);undo=null;put(L.map(i=>['p:'+i,{...get('p:'+i),out:0}]));drawList()}
+  else if('backall' in d)twice(b,()=>{put(outs().map(p=>['p:'+p.id,{...get('p:'+p.id),out:0}]));drawOut()});
   else if(d.out)twice(b,()=>{flush();put([['p:'+d.out,{...get('p:'+d.out),out:now()}]]);location.hash='#list'});
   else if(d.back){put([['p:'+d.back,{...get('p:'+d.back),out:0}]]);drawOut()}
   else if(d.kill)twice(b,()=>{kill(d.kill);drawOut()});
@@ -326,7 +344,7 @@ function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(
 function route(){flush();const [v,h]=here();document.body.className=mode==='d'?'duty':'';document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#1f3a60';
   $('login').hidden=!!auth;$('nav').hidden=$('mode').hidden=!auth;for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','notes','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));if(!auth){at='';setup();return}
-  const nw=at!==mode+h;if(nw){if(at)pos[at.slice(1)]=lastY;edN='';open=false;edP=false;if(v!=='notes'&&v!=='bed')cur=null;if(v==='bed'||v==='notes')cat='常用'}
+  const nw=at!==mode+h;if(nw){if(at)pos[at.slice(1)]=lastY;edN='';open=false;edP=false;if(v!=='list')sel=undo=null;if(v!=='notes'&&v!=='bed')cur=null;if(v==='bed'||v==='notes')cat='常用'}
   document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||(v==='bed'&&a.hash==='#list');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   draw(v,h);if(nw){at=mode+h;scrollTo(0,v==='list'?pos.list||0:v==='bed'?document.querySelector('header').offsetHeight+13:0);
     if(v==='bed'&&terms().length){const m=$('v-bed').querySelector('mark');if(m)m.scrollIntoView({block:'center'})}}}

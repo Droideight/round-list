@@ -7,9 +7,11 @@ html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
 body{margin:0;padding:12px 8px 24px;color:var(--ink);font:16px/1.6 var(--f-body)}
 .wrap{max-width:980px;margin:0 auto;background:var(--paper);border:1px solid #808080}
 header{background:var(--navy);color:#fff;border-bottom:3px solid var(--gold);padding:12px 18px 0}
-h1{font:bold 26px/1.2 var(--f-display);margin:2px 0 8px;position:relative;padding-right:130px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;margin-bottom:8px}
+h1{font:bold 26px/1.2 var(--f-display);margin:0}
 h1 span{color:#e8d7a8;font-size:18px}
-.upd{position:absolute;right:0;bottom:0;font:normal 12px/1.6 var(--f-body);color:#cfd8e3;white-space:nowrap}
+.rt{display:flex;align-items:center;gap:4px 12px;flex:none}
+#upd{font:normal 12px/1.6 var(--f-body);color:#cfd8e3;white-space:nowrap}
 nav{background:#ece9d8;margin:6px -18px 0;padding:0 10px;border-top:1px solid #808080;display:flex}
 nav a{color:#03c;padding:0 14px;line-height:44px;border-right:1px solid #999;white-space:nowrap}
 nav a[aria-current]{color:#900;font-weight:bold;text-decoration:none}
@@ -77,13 +79,12 @@ summary{background:var(--soft);color:var(--navy);font:bold 17px/1.4 var(--f-disp
 .tb td,.tb th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 @media(max-width:600px){
 header{padding:10px 12px 0}nav{margin:6px -12px 0;padding:0 4px}
-h1{font-size:24px;padding-right:0;margin:2px 0 4px}h1 span{display:block;margin-top:3px;padding-right:120px;font-size:17px;line-height:1.3}.upd{bottom:1px}
+.rt{flex-direction:column-reverse;align-items:flex-end}h1{font-size:24px}h1 span{display:block;margin-top:3px;font-size:17px;line-height:1.3}
 main{padding:12px 12px 22px}.sticky{margin:-12px -12px 0;padding:8px 12px}.jump{margin:0 -12px;padding:0 2px}
 dl{grid-template-columns:auto 1fr}}
 /* 第二輪 */
 body.duty{--navy:#5a2340;--soft:#f0e3ea}
-h1{padding-right:150px}h1 .upd{right:0}
-.mode{position:relative;z-index:1;float:right;display:flex;margin-top:-2px}
+.mode{display:flex}
 .mode button{min-height:38px;padding:4px 12px;background:transparent;color:#cfd8e3;border:1px solid #cfd8e3;border-radius:0}
 .mode button+button{border-left:0}
 .mode button[aria-pressed=true]{background:#fff;color:var(--navy);font-weight:bold}
@@ -134,4 +135,8 @@ nav a{padding:0 11px}
 #login input[type=password],.pw input{font:inherit;width:100%;min-height:46px;border:1px solid #808080;border-radius:0;padding:8px 10px;margin:4px 0 10px;background:#fff;color:#000}
 .ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{width:24px;height:24px;flex:none;accent-color:var(--navy)}
 .hist{display:flex;gap:8px;align-items:center;margin:10px 0}.hist select{flex:1}
-@media(max-width:600px){.go{margin:12px -12px 0;padding:10px 12px}nav a{padding:0 9px}h1{padding-right:0}}
+@media(max-width:600px){.go{margin:12px -12px 0;padding:10px 12px}nav a{padding:0 9px}}
+.count{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.count span{flex:1;white-space:nowrap}.count button{padding:4px 12px;font-size:15px}
+.msg.un{display:flex;gap:10px;align-items:center}.msg.un span{flex:1}
+.pk{display:flex;gap:12px;align-items:center;padding:10px;cursor:pointer}.pk>span{flex:1}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--navy)}
+.bed:has(.pk input:checked){background:#fff3d6}
