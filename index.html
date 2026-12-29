@@ -15,6 +15,10 @@
 <nav id="nav" hidden><a href="#list">清單</a><a href="#import">匯入</a><a href="#notes">筆記</a><a href="#out">已移出</a><a href="#set">設定</a><button id="st" title="立即同步"></button></nav></header>
 <main>
 <div id="warn"></div><div id="nameb"></div><div id="locb"></div>
+<div id="home" hidden>
+  <a class="big" href="#admit"><b>接病人</b><span>不必登入</span></a>
+  <a class="big" href="#login"><b>查房鵝</b><span>登入後使用</span></a>
+</div>
 <form id="login" hidden>
   <h2>登入</h2>
   <label for="un">帳號</label><input type="text" class="ac" id="un" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
@@ -24,18 +28,17 @@
   <p class="sub">信任的裝置不必再輸入密碼，沒有網路也能使用，資料會留在裝置上。公用電腦不可勾選。</p>
   <button class="main" id="lgo">登入</button>
   <div id="lmsg" role="alert"></div>
-  <p class="alt">有邀請碼的人可以<button type="button" class="lk" id="toreg">註冊帳號</button></p>
+  <p class="alt"><a class="lk" href="#reg">申請帳號</a>　<a class="lk" href="#">回首頁</a></p>
 </form>
 <form id="reg" class="pw" hidden>
-  <h2>註冊帳號</h2>
-  <label for="rc">邀請碼</label><input type="text" id="rc" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required>
+  <h2>申請帳號</h2>
+  <label for="rw">姓名或單位，讓管理者認得你</label><input type="text" id="rw" autocomplete="name" maxlength="30" required>
   <label for="rn">帳號，3 到 20 個英文字母或數字</label><input type="text" id="rn" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required>
   <label for="r1">密碼，至少 8 個字</label><input type="password" id="r1" autocomplete="new-password" required>
   <label for="r2">再輸入一次密碼</label><input type="password" id="r2" autocomplete="new-password" required>
-  <label class="ck"><input type="checkbox" id="rt">信任這台裝置</label>
-  <button class="main" id="rgo">註冊</button>
+  <button class="main" id="rgo">送出申請</button>
   <div id="rmsg" role="alert"></div>
-  <p class="alt"><button type="button" class="lk" id="tolog">回登入</button></p>
+  <p class="alt"><a class="lk" href="#login">回登入</a></p>
 </form>
 <div id="v-list" hidden>
   <div class="sticky"><input type="search" id="q" placeholder="床號、姓名、診斷、藥名、檢驗" aria-label="搜尋" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">

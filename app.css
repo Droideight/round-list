@@ -180,3 +180,7 @@ a.btn{text-decoration:none}.count .btn{padding:4px 12px;font-size:15px}
 #reg{max-width:420px;margin:20px auto}.alt{margin:16px 0 0}.lk{border:0;background:none;padding:10px 6px;color:#0033cc;text-decoration:underline;font:inherit}#rc{letter-spacing:2px;text-transform:uppercase}
 .inv{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #c9b46a;background:#fffbe6;padding:10px 12px;margin:8px 0}.inv b{font:bold 24px/1.4 "Courier New",monospace;letter-spacing:2px;flex:1 1 auto;user-select:all;-webkit-user-select:all}
 #adm .cf>div,#adm .cf select{flex:1 1 100%;min-width:0}#adm .cf>button{flex:1 1 0}#locb .msg{margin-bottom:16px}
+/* 首頁 */
+#home{display:flex;flex-direction:column;gap:16px;max-width:420px;margin:28px auto}#home[hidden]{display:none}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:120px;border:1px solid var(--navy);background:var(--navy);color:#fff;text-decoration:none}.big b{font-size:26px}.big span{font-size:16px;color:#e8d7a8}
+.big:active{opacity:.85}.guest #v-list .sticky{display:none}a.lk{display:inline-block}

@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230e', API=self.WARD_API||'';
+const VER='20261230f', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -93,9 +93,22 @@ async function loadDB(){if(!db)return;const g=(s)=>{const t=db.transaction(s).ob
   const [ek,ev]=await g('ent');ek.forEach((k,i)=>E[k[0]].set(k.slice(2),ev[i]));const [qk,qv]=await g('q');qk.forEach((k,i)=>Q[k[0]].set(k.slice(2),qv[i]))}
 const get=(k,s=mode)=>E[s].get(k);
 function put(ops,s=mode){ // ops：[[鍵, 值或 null], …]
-  const u=now();ops.forEach(([k,v])=>{v===null?E[s].delete(k):E[s].set(k,v);Q[s].set(k,u)});
+  const u=now();ops.forEach(([k,v])=>{v===null?E[s].delete(k):E[s].set(k,v);Q[s].set(k,u)});if(isG())gSave();
   store(['ent','q'],(e,q)=>ops.forEach(([k,v])=>{const i=s+'|'+k;v===null?e.delete(i):e.put(v,i);q.put(u,i)})).then(()=>{if(isLoc()&&auth.trust&&bc)bc.postMessage(aid(auth.t))});
   state();if(isLoc())return;clearTimeout(sT);sT=setTimeout(sync,700)}
+// ---------- 免登入的接病人 ----------
+// 只存在這台裝置的 localStorage，和任何帳號的資料完全分開；每一份在最後編輯 24 小時後清除
+const isG=()=>!!(auth&&auth.guest),GK='admit',GT=864e5;let gKeep=null,gAsk=false;
+function gRead(){let o={};try{o=JSON.parse(localStorage.getItem(GK)||'{}')}catch(e){}let ch=false;for(const k in o)if(!Array.isArray(o[k])||Date.now()>o[k][1]+GT){delete o[k];ch=true}if(ch)gWrite(o);return o}
+function gWrite(o){try{Object.keys(o).length?localStorage.setItem(GK,JSON.stringify(o)):localStorage.removeItem(GK);return true}catch(e){warn('這台裝置沒有空間，或瀏覽器不允許儲存，內容關閉後會消失。');return false}}
+function gSave(){const o=gRead();for(const [k,u] of Q.m)if(!o[k]||o[k][1]<=u){if(E.m.has(k))o[k]=[E.m.get(k),u];else delete o[k]}gWrite(o)}
+function gLoad(){const o=gRead();let ch=false;for(const k of [...E.m.keys()])if(!o[k]&&Date.now()>(Q.m.get(k)||0)+GT){E.m.delete(k);Q.m.delete(k);ch=true}for(const k in o)if((Q.m.get(k)||0)<o[k][1]){E.m.set(k,o[k][0]);Q.m.set(k,o[k][1]);ch=true}return ch}
+const gHas=h=>{const m=h.match(/^#adm-(\w+)$/);return h==='#admit'||!!(m&&gRead()['a:'+m[1]])};
+function openGuest(){gKeep={mode,own,s:SP.map(s=>[E[s],Q[s],rev[s]])};blank();own='';mode='m';auth={guest:1,t:'',trust:false,me:{sync:false}};gLoad();for(const x of adms())if(x.m.auto&&!aAny(x.v)){E.m.delete('a:'+x.id);Q.m.set('a:'+x.id,now())}gSave();if(location.hash==='#admit'&&!adms().length)newAdm()}
+function closeGuest(){flush();auth=null;mode=gKeep.mode;own=gKeep.own;gKeep.s.forEach(([e,q,r],i)=>{const s=SP[i];E[s]=e;Q[s]=q;rev[s]=r});gKeep=null;at='';for(const v of ['rows','v-adm'])$(v).innerHTML=''}
+addEventListener('storage',e=>{if(e.key===GK&&isG()&&gLoad()&&!$('v-adm').contains(document.activeElement))refresh()});
+// 已登入的人打開接病人連結：直接開一份，已有空白的就用那一份
+function openAdm(){const x=adms().find(x=>x.m.auto&&!aAny(x.v));if(x)location.hash='#adm-'+x.id;else newAdm()}
 const pend=()=>SP.reduce((n,s)=>n+Q[s].size,0);
 
 // ---------- 與後端同步 ----------
@@ -103,7 +116,7 @@ let sT=0,busy=null,busyA=null,t0=0,ac=null,rt=0,last=0,fail=false;
 async function call(o){const c=new AbortController,t=setTimeout(()=>c.abort(),45000);if(o.op==='sync')ac=c;
   try{const r=await fetch(API,{method:'POST',body:JSON.stringify(o),signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});return await r.json()}finally{clearTimeout(t)}}
 // want：一定要在目前這一次結束後再同步一次（按同步、回到頁面）。換了帳號時，前一個帳號的請求直接放棄
-function sync(want){if(busy){if(busyA!==auth&&ac)ac.abort();return want===true||busyA!==auth?busy.then(()=>sync()):busy.then(()=>unsent()&&!fail?sync():0)}if(!auth)return Promise.resolve();clearTimeout(sT);busyA=auth;t0=Date.now();
+function sync(want){if(busy){if(busyA!==auth&&ac)ac.abort();return want===true||busyA!==auth?busy.then(()=>sync()):busy.then(()=>unsent()&&!fail?sync():0)}if(!auth||isG())return Promise.resolve();clearTimeout(sT);busyA=auth;t0=Date.now();
   busy=doSync().finally(()=>{busy=null;if(!fail)rt=0;else if(auth&&rt<4){clearTimeout(sT);sT=setTimeout(sync,[1500,4000,10000,20000][rt++])}state()});state();return busy}
 // 手機切回頁面時，切走前送出的請求可能已經斷掉而沒有回應，放棄重送
 function wake(){if(!auth)return;idle();newDay();rt=0;if(busy&&Date.now()-t0>6000&&ac)ac.abort();sync(true)}
@@ -127,35 +140,35 @@ async function doSync(){const me=auth,sent={},ops={},loc=isLoc(); // 一次最�
   if(unsent()){clearTimeout(sT);sT=setTimeout(sync,300)}
   moveAdm();if(ch)refresh();if(!last1){last1=1;migrate()}}
 let last1=0;
-function state(){const b=$('st'),n=pend();b.className=fail?'bad':'';b.textContent=!auth?'':isLoc()?'只存本機':busy&&!fail?'同步中':fail?(n?`離線，${n} 項待傳`:'離線'):n?`${n} 項待傳`:last?'已同步':''}
+function state(){const b=$('st'),n=pend();b.className=fail?'bad':'';b.textContent=!auth||isG()?'':isLoc()?'只存本機':busy&&!fail?'同步中':fail?(n?`離線，${n} 項待傳`:'離線'):n?`${n} 項待傳`:last?'已同步':''}
 $('st').onclick=()=>{fail=false;rt=0;sync(true)};
 const newDay=()=>{if(auth&&$('ck')&&cur&&cur!=='_g'&&ckK!==ckKey())refresh()};
-setInterval(()=>{if(auth&&!document.hidden){idle();newDay();if(self.WARD_POLL||Date.now()-Math.max(last,t0)>(isLoc()?3e5:Date.now()-act<12e4?14e3:44e3))sync();if($('invc')&&!lvAsk&&!$('adm').querySelector('[data-arm],select:focus'))admin()}},self.WARD_POLL||15000);
+setInterval(()=>{if(isG()&&!document.hidden&&gLoad())refresh();if(auth&&!isG()&&!document.hidden){idle();newDay();if(self.WARD_POLL||Date.now()-Math.max(last,t0)>(isLoc()?3e5:Date.now()-act<12e4?14e3:44e3))sync();if($('adm')&&!lvAsk&&!$('adm').querySelector('[data-arm],select:focus'))admin()}},self.WARD_POLL||15000);
 addEventListener('online',wake);addEventListener('pageshow',e=>{if(e.persisted)wake()});document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else wake()});
-addEventListener('beforeunload',e=>{flush();if(pend()&&(!auth||!auth.trust))e.preventDefault()});addEventListener('pagehide',()=>flush());
+addEventListener('beforeunload',e=>{flush();if(isG()?gKeep.s.some(x=>x[1].size):pend()&&(!auth||!auth.trust))e.preventDefault()});addEventListener('pagehide',()=>flush());
 
 // ---------- 登入與鎖定 ----------
 let act=Date.now();for(const e of ['pointerdown','keydown','input'])addEventListener(e,()=>act=Date.now(),{capture:true,passive:true});
 const IDLE=self.WARD_IDLE||15*6e4;
-function idle(){if(auth&&!auth.trust&&Date.now()-act>IDLE){lock('閒置 15 分鐘，已自動登出。');return true}}
+function idle(){if(auth&&!isG()&&!auth.trust&&Date.now()-act>IDLE){lock('閒置 15 分鐘，已自動登出。');return true}}
 setInterval(idle,10000);
 async function lock(msg,drop,quiet){ // 清掉畫面與記憶體；尚未上傳的內容只留在記憶體，重新登入後補傳
   flush();const a=auth;if(a&&unsent()&&!drop&&!quiet&&!a.trust){try{await Promise.race([busy||doSyncQuiet(),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
   if(auth!==a)return;auth=null;try{sessionStorage.removeItem('t')}catch(e){}let kept=false,bad=false;if(a&&a.trust&&isLoc(a)&&db&&drop!=='wipe')try{kept=await seal(a)}catch(e){bad=true;msg=(msg||'')+'資料無法加密保存，仍留在這台裝置，請用同一個帳號登入。'}
   if(kept)msg=(msg||'')+'資料已加密留在這台裝置，用同一個帳號登入就能打開。';if(!bad)await wipeDB(a&&a.t);
   if((drop&&!bad)||kept)blank();else SP.forEach(s=>{for(const k of [...E[s].keys()])if(!Q[s].has(k))E[s].delete(k);rev[s]=0});
-  last=0;last1=0;fail=false;tmpPw=null;q=$('q').value='';plan=sel=undo=clr=null;for(const v of ['rows','shift','v-bed','v-adm','v-notes','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');showReg(false);nameBar();route();const n=pend();$('lmsg').innerHTML=msg||n?`<div class="msg">${esc((msg||'')+(n?`還有 ${n} 項資料只暫時留在這個分頁：用同一個帳號登入就會回來，關閉分頁或改用其他帳號登入會消失。`:''))}</div>`:''}
+  last=0;last1=0;fail=false;tmpPw=null;q=$('q').value='';plan=sel=undo=clr=null;for(const v of ['rows','shift','v-bed','v-adm','v-notes','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');history.replaceState(null,'','#login');nameBar();route();const n=pend();$('lmsg').innerHTML=msg||n?`<div class="msg">${esc((msg||'')+(n?`還有 ${n} 項資料只暫時留在這個分頁：用同一個帳號登入就會回來，關閉分頁或改用其他帳號登入會消失。`:''))}</div>`:''}
 async function doSyncQuiet(){const ops={};SP.forEach(s=>{if(Q[s].size)ops[s]=[...Q[s]].map(([k,u])=>({k,u,v:E[s].has(k)?E[s].get(k):null}))});const r=await call({op:'sync',t:auth.t,since:{...rev},ops});if(r.ok)SP.forEach(s=>Q[s].clear())}
-const why=r=>r.err==='pw'?`帳號或密碼錯誤，還可以試 ${r.left} 次。`:r.err==='locked'?`連續錯誤次數過多，${r.min>=60?Math.ceil(r.min/60)+' 小時':r.min+' 分鐘'}後才能再試。`:r.err==='weak6'?'密碼至少 6 個字。':r.err==='weak'?'密碼至少 8 個字，且不能和臨時密碼相同。':r.err==='code'?'邀請碼錯誤，或已經被用過。':r.err==='reglock'?`邀請碼錯誤次數過多，${r.min} 分鐘後才能再註冊。`:r.err==='name'?'帳號需為 3 到 20 個英文字母或數字，可用 . _ -，第一個字不能是符號。':r.err==='taken'?'這個帳號已經有人使用。':r.err==='full'?'帳號數已達上限，無法再註冊。':r.err==='off'?'這個帳號已停用。':r.err==='busy'?'後端忙碌中，請再試一次。':'後端發生錯誤，請稍後再試。';
+const why=r=>r.err==='pw'?`帳號或密碼錯誤，還可以試 ${r.left} 次。`:r.err==='locked'?`連續錯誤次數過多，${r.min>=60?Math.ceil(r.min/60)+' 小時':r.min+' 分鐘'}後才能再試。`:r.err==='weak6'?'密碼至少 6 個字。':r.err==='weak'?'密碼至少 8 個字，且不能和臨時密碼相同。':r.err==='wait'?'申請還在等管理者同意，同意後才能登入。':r.err==='who'?'請填姓名或單位，30 個字以內。':r.err==='many'?'目前申請的人太多，請一小時後再試。':r.err==='closed'?'目前暫停申請帳號。':r.err==='code'?'後端正在更新，請稍後再試。':r.err==='name'?'帳號需為 3 到 20 個英文字母或數字，可用 . _ -，第一個字不能是符號。':r.err==='taken'?'這個帳號已經有人使用。':r.err==='full'?'帳號數已達上限，無法再新增。':r.err==='off'?'這個帳號已停用。':r.err==='busy'?'後端忙碌中，請再試一次。':'後端發生錯誤，請稍後再試。';
 // 登入或註冊成功。換了帳號時，先清掉前一個帳號留在記憶體的內容，絕不能傳進新帳號
 async function enter(r,trust){const id=aid(r.t);if(own&&own!==id)blank();own=id;let vb=false;if(trust&&r.me&&r.me.lk)try{await unseal(id,r.me.lk)}catch(e){vb=true}
   SP.forEach(s=>rev[s]=0);auth={t:r.t,trust,me:r.me};act=Date.now();$('trust').checked=false;const a=auth;
   if(trust){await store(['kv','ent','q'],(kv,e,q)=>{kv.delete('rev');if(!vb)kv.delete('v:'+id);e.clear();q.clear();kv.put(a,'auth');SP.forEach(s=>Q[s].forEach((u,k)=>{q.put(u,s+'|'+k);if(E[s].has(k))e.put(E[s].get(k),s+'|'+k)}))},true);try{navigator.storage.persist()}catch(x){}}
   else try{sessionStorage.setItem('t',r.t)}catch(x){}
-  $('lmsg').innerHTML=$('rmsg').innerHTML='';for(const x of ['un','rc','rn','r1','r2'])$(x).value='';showNew(false);warn('');nameBar();$('rows').innerHTML='<p class="sub">資料下載中</p>';location.hash='#list';route();await sync();route();if(vb)warn('這台裝置上原有的資料打不開，已保留未刪除。')}
+  $('lmsg').innerHTML=$('rmsg').innerHTML='';for(const x of ['un','rw','rn','r1','r2'])$(x).value='';showNew(false);warn('');nameBar();$('rows').innerHTML='<p class="sub">資料下載中</p>';location.hash='#list';route();await sync();route();if(vb)warn('這台裝置上原有的資料打不開，已保留未刪除。')}
 function showNew(on){$('npb').hidden=!on;for(const x of ['np1','np2']){$(x).required=on;$(x).value=''}}
-let regOn=false;function showReg(on){regOn=on;$('login').hidden=!!auth||on;$('reg').hidden=!!auth||!on}
-$('toreg').onclick=()=>{$('lmsg').innerHTML='';showReg(true);$('rc').focus()};$('tolog').onclick=()=>{$('rmsg').innerHTML='';showReg(false)};
+// 沒有登入時：首頁兩個按鈕、登入、申請帳號
+function front(){const h=auth?'x':location.hash;$('login').hidden=h!=='#login';$('reg').hidden=h!=='#reg';$('home').hidden=!!auth||h==='#login'||h==='#reg'}
 for(const x of ['un','pw'])$(x).addEventListener('input',()=>showNew(false));
 $('login').onsubmit=async e=>{e.preventDefault();const b=$('lgo'),g=t=>$('lmsg').innerHTML=`<div class="msg err">${esc(t)}</div>`,trust=$('trust').checked,nw=!$('npb').hidden;if(nw&&$('np1').value!==$('np2').value)return g('兩次輸入的新密碼不同。');
   b.disabled=true;b.textContent='登入中';$('lmsg').innerHTML='';let r;
@@ -166,20 +179,20 @@ $('login').onsubmit=async e=>{e.preventDefault();const b=$('lgo'),g=t=>$('lmsg')
   // 這台裝置留有這個帳號的加密資料：表示先前已信任，直接以信任的裝置登入，才能打開並繼續保存
   let tr=trust;if(!trust&&r.me&&await vault(aid(r.t)).catch(()=>0))try{const y=await call({op:'login',name:r.me.name,pw:nw?$('np1').value:$('pw').value,trust:true});if(y.ok){call({op:'logout',t:r.t}).catch(()=>{});r=y;tr=true}}catch(x){}
   $('pw').value='';await enter(r,tr)};
-$('reg').onsubmit=async e=>{e.preventDefault();const b=$('rgo'),g=t=>$('rmsg').innerHTML=`<div class="msg err">${esc(t)}</div>`;if($('r1').value!==$('r2').value)return g('兩次輸入的密碼不同。');
-  b.disabled=true;b.textContent='註冊中';$('rmsg').innerHTML='';let r;
-  try{r=await call({op:'register',code:$('rc').value,name:$('rn').value,pw:$('r1').value,trust:$('rt').checked})}catch(x){r=null}
-  b.disabled=false;b.textContent='註冊';
-  if(!r)return g('連線中斷，帳號可能已經建立。請先用剛才的帳號密碼試著登入。');if(!r.ok)return g(why(r));
-  regOn=false;const t=$('rt').checked;$('rt').checked=false;await enter(r,t)};
+$('reg').onsubmit=async e=>{e.preventDefault();if(auth)return;const b=$('rgo'),g=t=>$('rmsg').innerHTML=`<div class="msg err">${esc(t)}</div>`;if($('r1').value!==$('r2').value)return g('兩次輸入的密碼不同。');
+  b.disabled=true;b.textContent='送出中';$('rmsg').innerHTML='';let r;
+  try{r=await call({op:'register',who:$('rw').value,name:$('rn').value,pw:$('r1').value})}catch(x){r=null}
+  b.disabled=false;b.textContent='送出申請';
+  if(!r)return g('連線中斷，申請可能已經送出。請先用剛才的帳號密碼試著登入。');if(!r.ok)return g(why(r));
+  $('un').value=$('rn').value.trim();for(const x of ['rw','rn','r1','r2'])$(x).value='';$('rmsg').innerHTML='';history.replaceState(null,'','#login');route();$('lmsg').innerHTML='<div class="msg">申請已送出。管理者同意後，就能用這組帳號密碼登入。</div>'};
 // 管理者還沒取帳號名稱時，在頁首提醒
-function nameBar(){$('nameb').innerHTML=auth&&auth.me&&auth.me.own&&!auth.me.name?'<div class="msg un"><span>登入方式改為帳號加密碼，請先取帳號名稱。</span><a class="btn" href="#set">前往設定</a></div>':'';
-  $('locb').innerHTML=!auth?'':(isLoc()&&!auth.trust?'<div class="msg err">這台裝置未信任：關閉分頁或重新整理後，在這裡輸入的資料會全部消失。需要保留時，到<a href="#set">設定</a>信任這台裝置。</div>':'')+(auth.note?`<div class="msg"><span>等級已調整為${lvN(auth.me.lv)}：${auth.note==='up'?'資料會上傳到管理者的 Google 雲端硬碟，可以跨裝置同步。':'不再跨裝置同步，資料改為只存在裝置上。'}</span><button data-note>知道了</button></div>`:'')}
+function nameBar(){$('nameb').innerHTML=auth&&auth.me&&auth.me.own&&!auth.me.name?'<div class="msg un"><span>登入方式改為帳號加密碼，請先取帳號名稱。</span><a class="btn" href="#set">前往設定</a></div>':auth&&auth.me&&auth.me.rq&&!isG()?`<div class="msg un"><span>有 ${auth.me.rq} 個帳號申請等你同意。</span><a class="btn" href="#set">前往設定</a></div>`:'';
+  $('locb').innerHTML=!auth?'':isG()?'<div class="msg un"><span>內容只存在這台裝置，最後編輯 24 小時後清除。</span><a class="btn" href="#">回首頁</a></div>':(isLoc()&&!auth.trust?'<div class="msg err">這台裝置未信任：關閉分頁或重新整理後，在這裡輸入的資料會全部消失。需要保留時，到<a href="#set">設定</a>信任這台裝置。</div>':'')+(auth.note?`<div class="msg"><span>等級已調整為${lvN(auth.me.lv)}：${auth.note==='up'?'資料會上傳到管理者的 Google 雲端硬碟，可以跨裝置同步。':'不再跨裝置同步，資料改為只存在裝置上。'}</span><button data-note>知道了</button></div>`:'')}
 // 首次設定：以 #setup-設定碼 開啟，由本人自己輸入密碼；設定後即失效
-async function setup(){const m=location.hash.match(/^#setup-(\w+)$/);if(!m||auth)return;$('login').hidden=true;$('v-set').hidden=false;
+async function setup(){const m=location.hash.match(/^#setup-(\w+)$/);if(!m||auth)return;$('home').hidden=$('login').hidden=true;$('v-set').hidden=false;
   $('v-set').innerHTML='<h2>設定密碼</h2><form class="pw" id="suf"><label for="s1">密碼，至少 6 個字</label><input type="password" id="s1" autocomplete="new-password" minlength="6" required><label for="s2">再輸入一次</label><input type="password" id="s2" autocomplete="new-password" required><button class="main">設定</button></form><div id="sumsg" role="alert"></div>';
   $('suf').onsubmit=async e=>{e.preventDefault();const g=t=>$('sumsg').innerHTML=`<div class="msg err">${esc(t)}</div>`;if($('s1').value!==$('s2').value)return g('兩次輸入的密碼不同。');
-    try{const r=await call({op:'init',code:m[1],pw:$('s1').value});if(!r.ok)return g(r.err==='bad'?'這個設定連結已失效，或密碼已經設定過。':why(r));$('v-set').innerHTML='';history.replaceState(null,'',location.pathname);route();$('lmsg').innerHTML='<div class="msg">密碼已設定，請登入。</div>'}catch(x){g('連不到後端，密碼尚未設定。')}}}
+    try{const r=await call({op:'init',code:m[1],pw:$('s1').value});if(!r.ok)return g(r.err==='bad'?'這個設定連結已失效，或密碼已經設定過。':why(r));$('v-set').innerHTML='';history.replaceState(null,'','#login');route();$('lmsg').innerHTML='<div class="msg">密碼已設定，請登入。</div>'}catch(x){g('連不到後端，密碼尚未設定。')}}}
 $('mode').onclick=e=>{const m=e.target.dataset.mode;if(!m||m===mode)return;flush();mode=m;sel=undo=null;try{localStorage.setItem('mode',m)}catch(x){}plan=null;q=$('q').value='';fW=fV=fS='';for(const k in pos)delete pos[k];if(/^#(bed|adm)-/.test(location.hash))location.hash='#list';else route()};
 try{mode=localStorage.getItem('mode')==='d'?'d':'m'}catch(e){}
 
@@ -206,7 +219,10 @@ function hl(s,T){s=String(s??'');if(!T.length)return esc(s);const re=new RegExp(
   return s.split(re).map((x,i)=>i%2?`<mark>${esc(x)}</mark>`:esc(x)).join('')}
 function snip(s,T){const i=Math.min(...T.map(t=>{const j=s.toLowerCase().indexOf(t);return j<0?1e9:j}));const a=Math.max(0,i-18);return (a?'…':'')+s.slice(a,a+90)+(s.length>a+90?'…':'')}
 const FS=[['+D','危險'],['+E','有事'],['+H','交班'],['-V','VS 未查'],['-W','未寫'],['-S','未看'],['+V','VS 已查'],['+W','已寫'],['+S','已看']];
-function drawList(){const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter(Boolean))],vs=[...new Set(P.map(p=>p.vs).filter(Boolean))].sort();
+const admRows=L=>L.map(x=>{const n=aCount(x.v);return `<div class="cf"><div><a href="#adm-${esc(x.id)}"><b>${esc(x.m.n)}</b></a> <span class="sub">${when(x.m.at)}　${aVer(kid(x.v))}　${n?`已填 ${n} 題`:'尚未填寫'}${aWarn(x.v)?`<br>${aWarn(x.v)}`:''}</span></div><button data-acx="${esc(x.id)}" ${n?'':'disabled'}>複製</button><button class="danger" data-adx="${esc(x.id)}">刪除</button></div>`}).join('');
+function drawGuest(){const L=adms();$('rows').innerHTML=`<h2>接病人</h2>`+(L.length?admRows(L):'<p>目前沒有內容。</p>')+`<div class="row"><button class="main" data-anew>新增一份</button>${L.length?'<button class="danger" data-gx>清除全部</button>':''}</div>`+askReg()}
+const askReg=()=>gAsk&&isG()?'<div class="msg un"><span>想管理整份病人清單？</span><a class="btn" href="#reg">申請帳號</a></div>':'';
+function drawList(){if(isG())return drawGuest();const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter(Boolean))],vs=[...new Set(P.map(p=>p.vs).filter(Boolean))].sort();
   if(!wards.includes(fW))fW='';if(!vs.includes(fV))fV='';
   const opt=(a,v,l)=>`<option value="">${l}</option>`+a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
   $('f-ward').innerHTML=opt(wards,fW,'全部病房');$('f-ward').hidden=wards.length<2;$('f-vs').innerHTML=opt(vs,fV,'全部主治');
@@ -226,7 +242,7 @@ function drawList(){const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter
     h+=sel?`<div class="bed"><label class="pk"><input type="checkbox" data-sel="${esc(p.id)}" ${sel.has(p.id)?'checked':''}><span>${info}</span></label></div>`:`<div class="bed"><a href="#bed-${esc(p.r)}">${info}</a>${flags(p.id)}</div>`});
   if(!P.length)sel=null;
   const AL=sel||T.length||fW||fV||fS?[]:adms();
-  $('rows').innerHTML=(P.some(p=>p.demo)&&!sel?'<div class="msg un"><span>目前是模擬數據，不是真實病人。匯入清單時會自動清除。</span><button data-demox>清除</button></div>':'')+(AL.length?`<div class="ward">接病人　${AL.length} 份</div>`+AL.map(x=>{const n=aCount(x.v);return `<div class="cf"><div><a href="#adm-${esc(x.id)}"><b>${esc(x.m.n)}</b></a> <span class="sub">${when(x.m.at)}　${aVer(kid(x.v))}　${n?`已填 ${n} 題`:'尚未填寫'}${aWarn(x.v)?`<br>${aWarn(x.v)}`:''}</span></div><button data-acx="${esc(x.id)}" ${n?'':'disabled'}>複製</button><button class="danger" data-adx="${esc(x.id)}">刪除</button></div>`}).join(''):'')+(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，7 天內可在「已移出」救回。</span><button data-undo>復原</button></div>`:'')+
+  $('rows').innerHTML=(P.some(p=>p.demo)&&!sel?'<div class="msg un"><span>目前是模擬數據，不是真實病人。匯入清單時會自動清除。</span><button data-demox>清除</button></div>':'')+(AL.length?`<div class="ward">接病人　${AL.length} 份</div>`+admRows(AL):'')+(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，7 天內可在「已移出」救回。</span><button data-undo>復原</button></div>`:'')+
     (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${sel?'':`<button data-anew>接病人</button><button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`}</div>`+(h||'<p>沒有符合的床。</p>')+
      (sel?'<div class="go"><button data-pickx>取消</button><button data-picka></button><button class="main" data-picko></button></div>':''):`<p>${ready()?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>或<button class="lk" data-demo>使用模擬數據</button>`:'資料下載中'}</p>${ready()?'<div class="row"><button data-anew>接病人</button></div>':''}`);
   if(sel)pickBar()}
@@ -434,6 +450,7 @@ function drawOp(){const b=$('op');if(!b)return;if(cur==='_g')return drawOpAll(b)
 const who=p=>[p.bed||(p.chart?'':'無床號'),p.chart,p.name].filter(Boolean).join(' '); // 第一行：床號與病歷號都沒有時寫「無床號」
 function copyText(p,L){L=[...L].reverse();return L.length?[who(p),...L.flatMap(n=>[when(n.at).replace(/^(\d+)\/(\d+)/,(m,a,b)=>z(a)+'/'+z(b)),n.t])].join('\n'):''}
 
+function gAsked(b){if(!isG())return;gAsk=true;if(b){if(!$('rows').querySelector('[href="#reg"]'))$('rows').insertAdjacentHTML('beforeend',askReg())}else if(!$('ao').querySelector('[href="#reg"]'))$('ao').insertAdjacentHTML('beforeend',askReg())}
 async function copy(b,t,none){const l=b.dataset.l||(b.dataset.l=b.textContent);let m=none;if(t)try{await navigator.clipboard.writeText(t);m='已複製'}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();m=document.execCommand('copy')?'已複製':'無法複製';a.remove()}b.textContent=m;clearTimeout(b.cT);b.cT=setTimeout(()=>b.isConnected&&(b.textContent=l),1800)}
 function drawNotes(){cur='_g';gV=false;$('v-notes').innerHTML='<h2>輸出全部病人</h2><div id="op"></div><h2>一般筆記</h2><p class="sub">不屬於任何一床，不會和病人一起輸出。</p>'+noteBox('_g')+'<div id="nl"></div>';wireBox('_g');drawNL('_g')}
 
@@ -485,11 +502,11 @@ function aItem(k,q,x){x=x||{};const c=x.c||[],bt=(o,l)=>`<button data-a="${esc(k
 const aTi=(t,n)=>t+(n?`　已填 ${n} 題`:'');
 function drawAdm(id){const v0=$('v-adm');if(!(get('a:'+id)||{})._){location.hash='#list';return}cur=aR=id;const v=aV(),ae=document.activeElement,B=v0.contains(ae)?[...v0.querySelectorAll('button,summary')].indexOf(ae):-1;
   const bulk=(s,g)=>`<div class="row"><button data-ab="${esc(s.s+'|'+(g?g.g:''))}">${g?'其餘都問過，皆否認':'其餘疾病都問過，皆否認'}</button></div>`;
-  v0.innerHTML=`<div class="sticky bar"><div class="top"><a class="btn" href="#list">回清單</a><div class="who">接病人<small>${aVer(kid(v))}</small></div><div class="seg" role="group" aria-label="表單版本">${['成人','小兒'].map(x=>`<button data-af="${x}" aria-pressed="${kid(v)===(x==='小兒')}">${x}版</button>`).join('')}</div></div></div><div class="ai"><div class="al"><span>代號</span><input class="w" id="anm" maxlength="30" aria-label="代號" autocomplete="off" value="${esc(v._.n)}"></div></div>${aWarn(v)?`<p class="aw">${aWarn(v)}</p>`:''}`+
+  v0.innerHTML=`<div class="sticky bar"><div class="top"><a class="btn" href="${isG()?'#admit':'#list'}">${isG()?'全部':'回清單'}</a><div class="who">接病人<small>${aVer(kid(v))}</small></div><div class="seg" role="group" aria-label="表單版本">${['成人','小兒'].map(x=>`<button data-af="${x}" aria-pressed="${kid(v)===(x==='小兒')}">${x}版</button>`).join('')}</div></div></div><div class="ai"><div class="al"><span>代號</span><input class="w" id="anm" maxlength="30" aria-label="代號" autocomplete="off" value="${esc(v._.n)}"></div></div>${aWarn(v)?`<p class="aw">${aWarn(v)}</p>`:''}`+
    aSecs(v).map(s=>{const o='a'+ADM.S.findIndex(x=>x.s===s.s),h=s.G?aGrp(s,v).map((g,i)=>sec(o+'.'+g.g,aTi(esc(g.g),g.q.filter(q=>aText(q,v[aKey(s,g,q)])).length),g.q.map(q=>aItem(aKey(s,g,q),q,v[aKey(s,g,q)])).join('')+(s.bulk?bulk(s,g):''),!!g.sur)).join(''):s.q.map((q,i)=>(aShow(s,q,v)?aItem(aKey(s,null,q),q,v[aKey(s,null,q)]):'')+(s.bulk===i+1?bulk(s):'')).join('');return sec(o,aTi(s.s,aN(s,v)),h,!!s.on)}).join('')+
    `<div id="ao"></div><div class="row"><button class="danger" data-axs="${esc(id)}">刪除這一份</button></div>`;
   if(B>=0){const e=v0.querySelectorAll('button,summary')[B];if(e)e.focus({preventScroll:true})}drawAo()}
-function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+`<div class="row"><button class="main" data-acp ${t?'':'disabled'}>複製給機器鵝${n?`（${n} 題）`:''}</button></div>`+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):''))}
+function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+`<div class="row"><button class="main" data-acp ${t?'':'disabled'}>${isG()?"複製":"複製給機器鵝"}${n?`（${n} 題）`:''}</button></div>`+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')+askReg())}
 function aHead(){const v=aV();$('v-adm').querySelectorAll('details[data-o^=a]').forEach(d=>{const [i,g]=d.dataset.o.slice(1).split(/\.(.*)/),n=(ADM.S[i]||{}).s,s=aSecs(v).find(x=>x.s===n);if(!s)return;const G=g&&s.G.find(x=>x.g===g);if(g&&!G)return;d.firstElementChild.textContent=G?aTi(g,G.q.filter(q=>aText(q,v[aKey(s,G,q)])).length):aTi(s.s,aN(s,v))})}
 function aTap(k,o){flushA();const v=aV(),[s,q]=(()=>{for(const s of aSecs(v))for(const [kk,q] of aItems(s,v))if(kk===k)return [s,q];return []})();if(!q)return;
   setA(a=>{const x=a[k]=a[k]||{},c=x.c||[],on=c.includes(o),x0=q.t==='pe'?(q.n?q.o[0]:''):q.x0?q.o[0]:'';delete x.a;
@@ -505,7 +522,7 @@ $('v-adm').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b
   else if(d.am)aName(d.am,d.av);
   else if(d.af){flushA();setA(o=>{o['基本/表單']={c:[d.af]}});drawAdm(aR)}
   else if(d.an){flushA();aSel(d.an,b.getAttribute('aria-pressed')==='true'?'':b.textContent);drawAdm(aR)}
-  else if('acp' in d){flush();copy(b,admText(cur),'沒有內容')}
+  else if('acp' in d){flush();copy(b,admText(cur),'沒有內容').then(gAsked)}
   else if(d.axs)twice(b,()=>{aF=new Map;put([['a:'+d.axs,null]]);location.hash='#list'});
   else if(d.ab)twice(b,()=>{flushA();const [n,g]=d.ab.split('|'),v=aV(),s=aSecs(v).find(s=>s.s===n);setA(a=>(g?s.G.find(x=>x.g===g).q:s.q.slice(0,s.bulk)).forEach(q=>{const k=aKey(s,g?{g}:null,q);if(q.t==='tri'&&q.k!=='Others'&&!aHas(a[k]))a[k]={c:['否認']}}));drawAdm(aR)})};
 $('v-adm').oninput=e=>{const k=e.target.dataset.at;if(!k)return;aF.set(k,e.target.value);clearTimeout(aT);aT=setTimeout(()=>{flushA();aHead();drawAo()},600)};
@@ -553,7 +570,7 @@ function kill(id){for(const k of [...E[mode].keys()])if(k.split(':')[1]===id&&k!
 async function drawSet(){const me=auth.me||{};$('v-set').innerHTML=`<h2>設定</h2><p>${me.name?`帳號：<b>${esc(me.name)}</b>${me.lv?'，'+lvN(me.lv):''}<br>`:''}這台裝置：${auth.trust?'已信任，可離線使用':'未信任，閒置 15 分鐘自動登出'}<br>${isLoc()&&!auth.trust?'資料沒有存下來，關閉分頁後全部消失。':isLoc()?'資料只存在這台裝置，沒有雲端備份。換裝置或清除瀏覽器資料就會不見。'+(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'iPhone 請加入主畫面，從主畫面開啟，否則久未使用時系統可能清除資料。':''):`上次同步：${last?when(last):'尚未連線'}${pend()?`，${pend()} 項待傳`:''}`}</p>
   <div class="row"><button data-lo="1">登出這台裝置</button><button class="danger" data-lo="all">登出所有裝置</button>${isLoc()&&auth.trust?'<button class="danger" data-lo="wipe">登出並刪除這台裝置的資料</button>':''}</div>${isLoc()?`<p class="sub">${auth.trust?'登出後，資料會加密留在這台裝置，用同一個帳號登入才能打開。':'登出後，這個分頁的資料會全部消失。'}</p>`:''}<div id="smsg" role="status"></div>`+
   (isLoc()&&!auth.trust?'<h2>信任這台裝置</h2><form class="pw" id="trf"><label for="tp">密碼</label><input type="password" id="tp" autocomplete="current-password" required><button class="main">信任並保存資料</button><p class="sub">目前的資料會存進這台裝置，之後不必再輸入密碼。公用電腦不可使用。</p><div id="tmsg" role="alert"></div></form>':'')+
-  (me.own?(me.name?'<h2>邀請碼與帳號</h2><div id="adm"><p class="sub">載入中</p></div><form class="pw" id="spf" hidden><h3>新增特殊使用者（lv2）</h3><label for="sn">帳號</label><input type="text" id="sn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required><label for="sw">密碼，至少 6 個字</label><input type="password" id="sw" autocomplete="new-password" required><button class="main">建立</button><div id="spm" role="alert"></div></form>':'<h2>帳號名稱</h2><form class="pw" id="nmf"><label for="nm">3 到 20 個英文字母或數字</label><input type="text" id="nm" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required><button class="main">確定</button><p class="sub">之後在新裝置登入時，輸入這個帳號名稱和原本的密碼。</p><div id="nmsg" role="alert"></div></form>'):'')+
+  (me.own?(me.name?'<h2>帳號管理</h2><div id="adm"><p class="sub">載入中</p></div><form class="pw" id="spf" hidden><h3>新增特殊使用者（lv2）</h3><label for="sn">帳號</label><input type="text" id="sn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required><label for="sw">密碼，至少 6 個字</label><input type="password" id="sw" autocomplete="new-password" required><button class="main">建立</button><div id="spm" role="alert"></div></form>':'<h2>帳號名稱</h2><form class="pw" id="nmf"><label for="nm">3 到 20 個英文字母或數字</label><input type="text" id="nm" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required><button class="main">確定</button><p class="sub">之後在新裝置登入時，輸入這個帳號名稱和原本的密碼。</p><div id="nmsg" role="alert"></div></form>'):'')+
   `<h2>變更密碼</h2><form class="pw" id="pwf"><label for="p0">目前密碼</label><input type="password" id="p0" autocomplete="current-password" required><label for="p1">新密碼，至少 8 個字</label><input type="password" id="p1" autocomplete="new-password" minlength="8" required><label for="p2">再輸入一次新密碼</label><input type="password" id="p2" autocomplete="new-password" required><button class="main">變更密碼</button><p class="sub">變更後，這個帳號的其他裝置都會登出。</p><div id="pmsg" role="alert"></div></form><div id="oldrec"></div>`;
   $('pwf').onsubmit=async e=>{e.preventDefault();const m=t=>{if($('pmsg'))$('pmsg').innerHTML=`<div class="msg ${t==='密碼已變更。'?'':'err'}">${esc(t)}</div>`};if($('p1').value!==$('p2').value)return m('兩次輸入的新密碼不同。');
     try{if(busy)await busy;const r=await call({op:'passwd',t:auth.t,old:$('p0').value,pw:$('p1').value});if(!r.ok)return r.err==='auth'?lock('這台裝置已登出，需重新登入。'):m(r.err==='pw'?`目前密碼錯誤，還可以試 ${r.left} 次。`:why(r));auth={...auth,t:r.t};const a=auth;await store(['kv'],k=>k.put(a,'auth'));if(!auth.trust)try{sessionStorage.setItem('t',r.t)}catch(x){}e.target.reset();m('密碼已變更。')}catch(x){m('連不到後端，密碼沒有變更。')}};
@@ -561,16 +578,16 @@ async function drawSet(){const me=auth.me||{};$('v-set').innerHTML=`<h2>設定</
   if($('trf'))$('trf').onsubmit=async e=>{e.preventDefault();let r;const o=auth;flush();try{r=await call({op:'login',name:o.me.name,pw:$('tp').value,trust:true})}catch(x){r=null}if(auth!==o)return;if(!r||!r.ok){$('tmsg').innerHTML=`<div class="msg err">${r?esc(why(r)):'連不到後端，需檢查網路。'}</div>`;return}
     call({op:'logout',t:o.t}).catch(()=>{});try{sessionStorage.removeItem('t')}catch(x){}await enter(r,true)};
   if($('spf'))$('spf').onsubmit=addSp;if($('adm'))admin();drawOldRec()}
-// 管理者：邀請碼與帳號。邀請碼只在這裡向後端要，不寫進裝置；臨時密碼只顯示這一次
+// 管理者：帳號申請與帳號。申請內容只在這裡向後端要，不寫進裝置；臨時密碼只顯示這一次
 let tmpPw=null,lvAsk=null;
 $('v-set').onchange=e=>{const s=e.target,id=s.dataset&&s.dataset.lv;if(!id)return;const lv=+s.value;if(+s.dataset.was>=5&&lv<5){lvAsk={id,lv};admin()}else{lvAsk=null;admin({do:'level',id,lv})}};
 async function admin(o={}){let r;const me=auth;try{r=await call({op:'admin',t:auth.t,...o})}catch(e){r=null}if(auth!==me)return;const b=$('adm');if(!b)return;
-  if(r&&r.err==='auth')return lock('這台裝置已登出，需重新登入。');
-  if(!r||!r.ok){morph(b,`<div class="msg err">${r?esc(why(r)):'連不到後端，讀不到邀請碼。'}</div><div class="row"><button data-am2="">重試</button></div>`);return}
+  if(r&&r.err==='auth')return lock('這台裝置已登出，需重新登入。');if(r&&r.ok&&r.apps&&(auth.me.rq||0)!==r.apps.length){if(r.apps.length)auth.me.rq=r.apps.length;else delete auth.me.rq;nameBar()}
+  if(!r||!r.ok){morph(b,`<div class="msg err">${r?esc(why(r)):'連不到後端，讀不到帳號資料。'}</div><div class="row"><button data-am2="">重試</button></div>`);return}
   if($('spf'))$('spf').hidden=!r.addSp;
-  if(o.do==='reset')tmpPw={id:o.id,pw:r.pw};else if(o.do)tmpPw=null;const c=r.code.slice(0,4)+'-'+r.code.slice(4);
-  morph(b,`<div class="inv"><b id="invc">${c}</b><button data-invc="${c}">複製</button><button data-am2="code">換一組</button></div><p class="sub">一組邀請碼只能註冊一個帳號，用過後會自動換新。${r.regMin?`邀請碼連續輸入錯誤，註冊暫停 ${r.regMin} 分鐘。`:''}</p>`+
-    `<h3>其他帳號　${r.list.filter(x=>!x.sp).length} 個，上限 ${r.max} 個</h3>`+(r.list.map((x,i)=>`<div class="cf ${i?'':'first'}"><div><b>${esc(x.name)}</b> <span class="sub">${when(x.at)} ${x.sp?'建立，不佔名額':'註冊'}${x.wait?`，降級後等待對方裝置取回資料（${x.wait.got}／${x.wait.dev} 台）`:''}${x.off?'，已停用':''}${x.must?'，等待換新密碼':''}${x.lock?`，密碼錯誤鎖定 ${x.lock} 分鐘`:''}</span>${tmpPw&&tmpPw.id===x.id?`<br>臨時密碼：<b class="tp">${esc(tmpPw.pw)}</b><br><span class="sub">離開這一頁後不再顯示。對方登入時會要求換新密碼。</span>`:''}${lvAsk&&lvAsk.id===x.id?`<br><span class="sub">改為${lvN(lvAsk.lv)}後不再同步。對方信任的裝置存好資料後，雲端那一份會刪除。</span><br><button class="danger" data-lvok>確定調整</button> <button data-lvno>取消</button>`:''}</div><select data-lv="${x.id}" data-was="${x.lv}" aria-label="${esc(x.name)} 等級">${[1,2,3,5,10].map(l=>`<option value="${l}" ${l===(lvAsk&&lvAsk.id===x.id?lvAsk.lv:x.lv)?'selected':''}>${lvN(l)}</option>`).join('')}</select><button data-am2="reset" data-id="${x.id}">重設密碼</button><button class="${x.off?'':'danger'}" data-am2="${x.off?'on':'off'}" data-id="${x.id}">${x.off?'恢復':'停用'}</button></div>`).join('')||'<p class="sub">還沒有其他人註冊。</p>'))}
+  if(o.do==='reset')tmpPw={id:o.id,pw:r.pw};else if(o.do)tmpPw=null;morph(b,`<h3>帳號申請　${r.apps.length} 件</h3>`+(r.apps.map((x,i)=>`<div class="cf ${i?'':'first'}"><div><b>${esc(x.who)}</b> <span class="sub">帳號 ${esc(x.name)}，${when(x.at)} 申請</span></div><button class="main" data-am2="okreq" data-id="${x.id}">同意</button><button class="danger" data-am2="noreq" data-id="${x.id}">拒絕</button></div>`).join('')||`<p class="sub">${r.open?'沒有等待中的申請。':'已暫停申請。'}</p>`)+
+    `<div class="row">${r.apps.length>1?'<button class="danger" data-am2="noall">全部拒絕</button>':''}<button data-am2="${r.open?'close':'open'}">${r.open?'暫停申請':'恢復申請'}</button></div>`+
+    `<h3>其他帳號　${r.list.filter(x=>!x.sp).length} 個，上限 ${r.max} 個</h3>`+(r.list.map((x,i)=>`<div class="cf ${i?'':'first'}"><div><b>${esc(x.name)}</b> <span class="sub">${when(x.at)} ${x.sp?'建立，不佔名額':'加入'}${x.wait?`，降級後等待對方裝置取回資料（${x.wait.got}／${x.wait.dev} 台）`:''}${x.off?'，已停用':''}${x.must?'，等待換新密碼':''}${x.lock?`，密碼錯誤鎖定 ${x.lock} 分鐘`:''}</span>${tmpPw&&tmpPw.id===x.id?`<br>臨時密碼：<b class="tp">${esc(tmpPw.pw)}</b><br><span class="sub">離開這一頁後不再顯示。對方登入時會要求換新密碼。</span>`:''}${lvAsk&&lvAsk.id===x.id?`<br><span class="sub">改為${lvN(lvAsk.lv)}後不再同步。對方信任的裝置存好資料後，雲端那一份會刪除。</span><br><button class="danger" data-lvok>確定調整</button> <button data-lvno>取消</button>`:''}</div><select data-lv="${x.id}" data-was="${x.lv}" aria-label="${esc(x.name)} 等級">${[1,2,3,5,10].map(l=>`<option value="${l}" ${l===(lvAsk&&lvAsk.id===x.id?lvAsk.lv:x.lv)?'selected':''}>${lvN(l)}</option>`).join('')}</select><button data-am2="reset" data-id="${x.id}">重設密碼</button><button class="${x.off?'':'danger'}" data-am2="${x.off?'on':'off'}" data-id="${x.id}">${x.off?'恢復':'停用'}</button></div>`).join('')||'<p class="sub">還沒有其他帳號。</p>'))}
 async function addSp(e){e.preventDefault();const f=$('spf'),me=auth;let r;try{r=await call({op:'admin',t:me.t,do:'add',name:$('sn').value,pw:$('sw').value})}catch(x){r=null}if(auth!==me||!f.isConnected)return;
   $('spm').innerHTML=r&&r.ok?'':`<div class="msg err">${r?esc(why(r)):'連不到後端，請再試一次。'}</div>`;if(r&&r.ok){f.reset();admin()}}
 async function logout(allDev,wipe){flush();const s=$('smsg');if(unsent())await sync();if(!auth)return;if(unsent()){s.innerHTML='<div class="msg err">還有內容沒有上傳，連上網路後才能登出。</div>';return}
@@ -609,7 +626,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if('cpall' in d){flush();copy(b,allOut().text,'沒有內容')}
   else if('shift' in d)twice(b,()=>{put([['epoch',{id:'k'+now(),at:now()}]]);drawList()});
   else if('anew' in d)newAdm();
-  else if(d.acx)copy(b,admText(d.acx),'沒有內容');
+  else if(d.acx)copy(b,admText(d.acx),'沒有內容').then(()=>gAsked(b));
+  else if('gx' in d)twice(b,()=>{put(adms().map(x=>['a:'+x.id,null]));gAsk=false;drawList()});
   else if(d.adx)twice(b,()=>{put([['a:'+d.adx,null]]);drawList()});
   else if('pick' in d){sel=new Set;undo=null;drawList()}
   else if('pickx' in d){sel=null;drawList()}
@@ -621,18 +639,17 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.out)twice(b,()=>{flush();put([['p:'+d.out,{...get('p:'+d.out),out:now()}]]);location.hash='#list'});
   else if(d.back){put([['p:'+d.back,{...get('p:'+d.back),out:0}]]);drawOut()}
   else if(d.kill)twice(b,()=>{kill(d.kill);drawOut()});
-  else if(d.invc)copy(b,d.invc,'');
   else if('lvok' in d){const o={do:'level',...lvAsk};lvAsk=null;admin(o)}
   else if('lvno' in d){lvAsk=null;admin()}
-  else if('am2' in d){const f=()=>admin(d.am2?{do:d.am2,id:d.id}:{});d.am2&&d.am2!=='on'?twice(b,f):f()}
+  else if('am2' in d){const f=()=>admin(d.am2?{do:d.am2,id:d.id}:{});d.am2&&!['on','okreq','open'].includes(d.am2)?twice(b,f):f()}
   else if('demo' in d)demoLoad(b);else if('demox' in d)twice(b,()=>{demoClear();drawList()});
   else if('note' in d){delete auth.note;const a=auth;store(['kv'],k=>k.put(a,'auth'));nameBar()}
   else if(d.lo)d.lo==='all'?twice(b,()=>logout(true)):d.lo==='wipe'?twice(b,()=>logout(false,true)):isLoc()&&!auth.trust&&pend()?twice(b,()=>logout()):logout()});
 const pos={};let at='',lastY=0;const VW=['list','bed','adm','notes','import','out','set'];
-const here=()=>{const h=location.hash.slice(1);return /^(bed|adm)-\w+$/.test(h)?[h.slice(0,3),h]:VW.includes(h)&&h!=='bed'&&h!=='adm'?[h,h]:['list','list']};
+const here=()=>{if(isG()&&!/^#adm-\w+$/.test(location.hash))return ['list','list'];const h=location.hash.slice(1);return /^(bed|adm)-\w+$/.test(h)?[h.slice(0,3),h]:VW.includes(h)&&h!=='bed'&&h!=='adm'?[h,h]:['list','list']};
 function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(v==='adm')drawAdm(h.slice(4));if(v==='notes')drawNotes();if(v==='out')drawOut();if(v==='set')drawSet();if(v==='import')drawPlan()}
-function route(){flush();const [v,h]=here();document.body.className=mode==='d'?'duty':'';document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#1f3a60';
-  showReg(regOn);$('nav').hidden=$('mode').hidden=!auth;for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','notes','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
+function route(){flush();const [v,h]=here();document.body.className=mode==='d'?'duty':isG()?'guest':'';if(isG()&&h!=='set'&&!/^#adm-/.test(location.hash))history.replaceState(null,'','#admit');document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#1f3a60';
+  front();$('nav').hidden=$('mode').hidden=!auth||isG();for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','notes','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));if(!auth){at='';setup();return}
   const nw=at!==mode+h;if(nw&&/^[md]adm-/.test(at)&&at[0]===mode){const k='a:'+at.slice(5),x=get(k);if(x&&x._&&x._.auto&&!aAny(x))put([[k,null]])}if(nw){if(at)pos[at.slice(1)]=lastY;open=false;edP=false;if(v!=='list')sel=undo=null;if(v!=='notes'&&v!=='bed'&&v!=='adm')cur=null;if(v!=='set')tmpPw=lvAsk=null;if(v==='bed'||v==='notes')cat='常用'}
   document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||((v==='bed'||v==='adm')&&a.hash==='#list');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
@@ -642,9 +659,9 @@ function route(){flush();const [v,h]=here();document.body.className=mode==='d'?'
 function refresh(){if(!auth)return;const [v]=here(),a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.id!=='q'&&a.type!=='checkbox'&&a.offsetParent&&v!=='list';$('upd').textContent=get('stamp')||'';
   if(v==='import'||v==='set')return;if(typing||dSave||aF.size){if(v==='bed'){if($('bf'))$('bf').innerHTML=flags(cur);drawNL(cur)}return}
   const y=scrollY,c=cat,ep0=edP,o=open;route();cat=c;edP=ep0;open=o;if(v==='bed'||v==='notes'){fill(cur);drawNL(cur)}scrollTo(0,y)}
-addEventListener('scroll',()=>{if(at===mode+here()[1])lastY=scrollY},{passive:true});addEventListener('hashchange',route);
+addEventListener('scroll',()=>{if(at===mode+here()[1])lastY=scrollY},{passive:true});addEventListener('hashchange',()=>{const h=location.hash;if(isG()&&/^#?$|^#(login|reg)$/.test(h))closeGuest();else if(!auth&&gHas(h))openGuest();else if(auth&&!isG()&&h==='#admit'){flush();openAdm()}nameBar();route()});
 $('ver').textContent='版本 '+VER;
 (async()=>{await openDB();try{await loadDB()}catch(e){}if(!auth)try{const t=sessionStorage.getItem('t');if(t){auth={t,trust:false};own=aid(t)}}catch(e){}
-  if(!API&&!auth)warn('後端尚未設定。');route();if(auth){await sync();route()}})();
+  if(!API&&!auth)warn('後端尚未設定。');gRead();if(!auth&&gHas(location.hash))openGuest();else if(auth&&location.hash==='#admit')openAdm();nameBar();route();if(auth){await sync();route()}})();
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
