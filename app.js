@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261229g', API=self.WARD_API||'';
+const VER='20261229h', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -206,15 +206,17 @@ function drawBed(r){const P=pts(),p=P.find(x=>x.r===r);if(!p){location.hash='#li
 
 // ---------- 筆記框與快速片語 ----------
 const PH={常用:['無任何不適','無發燒','食慾佳','活動力佳','睡眠可','症狀改善','症狀同前','MBD'],
- 症狀:['發燒','咳嗽','流鼻水','痰','喘','喉嚨痛','嘔吐','腹痛','腹瀉','便秘','頭痛','皮疹','傷口痛'],
+ 症狀:['發燒','咳嗽','流鼻水','痰','喘','喉嚨痛','胸痛','胸悶','噁心','嘔吐','腹痛','腹瀉','便秘','頭痛','頭暈','腰背痛','下肢水腫','皮疹','傷口痛','失眠','疲倦'],
  飲食排泄:['食慾差','進食量少','喝水可','NPO','尿量正常','尿量少','已解便','未解便'],
  家屬:['詢問病情','詢問出院時間','已解釋病情','同意檢查'],
  動向:['今日出院','明日出院','續住院觀察','等報告','待會診'],
  主治:['開藥','停藥','換藥','調劑量','抽血','排影像','會診','可出院']};
 for(const c in self.MGDEF.cats)PH[c]=self.MGDEF.cats[c];
 const CATS=['常用','症狀','檢查','傷口','活動','飲食排泄','家屬','動向','主治'];
-// 沒有自訂過的分類用預設。「症狀」在便秘加入預設之前就自訂過的，補上便秘；之後再存過（_v）就照使用者的，刪掉也不會再出現
-const phr=()=>{const u=get('phr','s')||{},r={...PH,...u},L=u.症狀;if(L&&!u._v&&!L.some(x=>/便[秘祕]/.test(x))){const i=L.indexOf('腹瀉')+1||L.length;r.症狀=[...L.slice(0,i),'便秘',...L.slice(i)]}return r};
+// 沒有自訂過的分類用預設。「症狀」自訂過的，之後新增的預設片語補在後面（便秘跟在腹瀉後），不動原有的；
+// 使用者在看得到新片語之後再存過（_v 為當時的版次），就照使用者的，刪掉的不會再出現
+const PHN=[['便秘'],['胸痛','胸悶','頭暈','噁心','下肢水腫','腰背痛','失眠','疲倦']];
+const phr=()=>{const u=get('phr','s')||{},r={...PH,...u};if(u.症狀){const L=[...u.症狀];PHN.slice(u._v||0).flat().forEach(w=>{if(L.some(x=>x.replace('祕','秘').includes(w)))return;const i=w==='便秘'?L.indexOf('腹瀉')+1:0;L.splice(i||L.length,0,w)});r.症狀=L}return r};
 let cat='常用',pre='無',edP=false,dT=0,dSave=null,open=false,clr=null; // clr：剛清除、可復原的文字
 // 編輯中的筆記存在 d:病人:e，值為 { k:筆記的鍵, t, at, kind }；新筆記的草稿另存，互不覆蓋
 const editing=id=>{const e=get('d:'+id+':e');return e&&e.k?e:null};
@@ -229,7 +231,7 @@ function chips(){const L=phr()[cat]||[],b=$('nch');if(!b)return;
   b.innerHTML=edP?L.map((x,i)=>`<div class="ed"><span>${esc(x)}</span><button data-pm="${i}" data-d="-1" ${i?'':'disabled'} aria-label="${esc(x)} 上移">上移</button><button data-pm="${i}" data-d="1" ${i<L.length-1?'':'disabled'} aria-label="${esc(x)} 下移">下移</button><button class="danger" data-px="${i}">刪除</button></div>`).join('')+`<div class="ed"><input id="padd" maxlength="40" aria-label="新增片語" placeholder="新增片語"><button id="paddb">新增</button></div>`
    :(cat==='症狀'?`<div class="pre">${['有','無','改善','變差'].map(x=>`<button data-pre="${x}" aria-pressed="${x===pre}">${x}</button>`).join('')}</div>`:'')+`<div class="chips">${L.map((x,i)=>`<button data-ph="${i}">${esc(x)}</button>`).join('')}</div>`;
   if(edP){const add=()=>{const v=$('padd').value.trim();if(v&&!L.includes(v)){savePh([...L,v]);$('padd').focus()}};$('paddb').onclick=add;$('padd').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()}}}
-const savePh=L=>{put([['phr',{...get('phr','s'),[cat]:L,...(cat==='症狀'?{_v:1}:{})}]],'s');chips()};
+const savePh=L=>{put([['phr',{...get('phr','s'),[cat]:L,...(cat==='症狀'?{_v:PHN.length}:{})}]],'s');chips()};
 function boxState(id,msg){const t=$('nt'),s=$('nst');if(!t)return;const has=t.value.trim(),e=editing(id),un=has&&(!e||t.value!==(get(e.k)||{}).t),key=mode+id+kind();if(has&&clr&&clr.key===key)clr=null;
   const back=!has&&clr&&clr.key===key;s.className=un?'un':msg?'ok':'';s.textContent=un?'尚未存檔':msg||(back?'已清除':'');$('nsave').disabled=!has;$('nclr').hidden=!has&&!back;$('nclr').textContent=back?'復原':'清除';odr(id)}
 function odr(id){const o=$('odr'),t=$('nt');if(o&&t&&id!=='_g')o.textContent=editing(id)?(t.value!==(get(editing(id).k)||{}).t?'編輯尚未存檔，輸出的是原本的內容。':''):t.value.trim()?'有內容尚未存檔，不會輸出。':''}
@@ -388,17 +390,21 @@ const aOth=v=>ADM.S.filter(s=>s.f&&(s.f==='k')!==kid(v)).map(s=>[s.s,aN(s,v)]).f
 const aWarn=v=>{const L=aOth(v);return L.length?`${aVer(!kid(v))}另有 ${L.reduce((n,x)=>n+x[1],0)} 題不會輸出（${L.map(x=>x[0]+' '+x[1]).join('、')}）`:''};
 function admText(id){const v=aVof(id),m=v._||{},L=[];
   aSecs(v).forEach(s=>aItems(s,v).forEach(([k,q,g])=>{const t=aText(q,v[k]);if(t&&!v[k].d&&!/^基本\/(專科|住院日)$/.test(k))L.push(`${s.s}／${g?g.g+' / ':''}${q.k}：${t}`)}));
-  const d=(v['基本/住院日']||{}).t,sp=aSp(v);if(!L.length)return '';const F=v['基本/表單']||{};if((F.c||[]).length&&!F.d)L.unshift('基本／表單：'+F.c[0]);
-  return pack('【機器鵝接病人】'+(m.n||''),L.join('\n'),{t:'adm',...(d?{d}:{}),...(m.c?{c:m.c}:{}),...(m.nm?{n:m.nm}:{}),v:VER,...(sp?{spec:sp}:{})})}
+  const d=(v['基本/住院日']||{}).t,sp=aSp(v);if(!L.length)return '';const F=v['基本/表單']||{},f=((F.c||[]).length&&!F.d)||kid(v)||aSecs(v).some(s=>s.f&&aN(s,v))?(kid(v)?'小兒':'成人'):'';if(f)L.unshift('基本／表單：'+f); // 版本：prompt 以這一行為準；沒切換也沒填過該版題目時不寫，由 prompt 判斷
+
+  return pack('【機器鵝接病人】'+(m.n||''),L.join('\n'),{t:'adm',...(d?{d}:{}),...(m.c?{c:m.c}:{}),...(m.nm?{n:m.nm}:{}),v:VER,...(sp?{spec:sp}:{}),...(f?{form:f}:{})})}
+const toks=t=>(t||'').split(/[、，]/).map(x=>x.trim());
+// 病名鈕：把病名加進或移出補充文字，手打的內容不動
+function aName(k,o){flushA();setA(a=>{const x=a[k];if(!x)return;const t=(x.t||'').trim();if(toks(t).includes(o)){const p=t.split(/([、，])/),i=p.findIndex(y=>y.trim()===o);p.splice(i?i-1:0,2);x.t=p.join('').trim()}else{const T=t.split(/([、，])/),N=ADM.S.flatMap(s=>s.q||[]).find(q=>q.nm&&q.nm.includes(o)).nm;let i=-1;T.forEach((y,j)=>{if(N.includes(y.trim()))i=j});if(i<0)x.t=o+(t?'，'+t:'');else{T.splice(i+1,0,'、',o);x.t=T.join('')}}});drawAdm(aR)}
 function aItem(k,q,x){x=x||{};const c=x.c||[],bt=(o,l)=>`<button data-a="${esc(k)}" data-av="${esc(o)}" aria-pressed="${c.includes(o)}">${esc(l||o)}</button>`,
     tx=(ph,ty='text',at='')=>`<input type="${ty}" class="w" data-at="${esc(k)}" value="${esc(x.t||'')}" placeholder="${esc(ph||'')}" aria-label="${esc(q.k+' '+(ph||''))}" autocomplete="off" autocapitalize="off" ${at}>`,tag=x.a?'<small class="tg2">由主訴帶入</small>':'';
-  if(q.t==='tri')return `<div class="ai tri"><div class="al"><span>${esc(q.k)}${tag}</span><div class="seg">${bt('有')}${bt('否認')}</div></div>${c[0]==='有'?tx(q.ph||'補充'):''}</div>`;
+  if(q.t==='tri')return `<div class="ai tri"><div class="al"><span>${esc(q.k)}${tag}</span><div class="seg">${bt('有')}${bt('否認')}</div></div>${q.hi?`<small>${esc(q.hi)}</small>`:''}${c[0]==='有'?(q.nm?`<div class="chips">${q.nm.map(o=>`<button data-am="${esc(k)}" data-av="${esc(o)}" aria-pressed="${toks(x.t).includes(o)}">${esc(o)}</button>`).join('')}</div>`:'')+tx(q.ph||'補充'):''}</div>`;
   if(q.t==='sel')return `<div class="ai">${q.nl?`<div class="chips"><button data-an="${esc(k)}" aria-pressed="${c[0]===q.nl}">${esc(q.nl)}</button></div>`:''}<div class="al"><span>${esc(q.k)}</span><select data-as="${esc(k)}" aria-label="${esc(q.k)}"><option value="">未問</option>${q.o.map(o=>`<option ${c[0]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></div></div>`;
   if(q.t==='date')return `<div class="ai"><div class="al"><span>${esc(q.k)}${tag}</span>${tx('','date')}</div></div>`;
   if(q.t==='dur')return `<div class="ai"><div class="al"><span>${esc(q.k)}</span>${tx('數字','text','inputmode="decimal"')}</div><div class="chips">${q.o.map(o=>bt(o)).join('')}</div></div>`;
   if(q.t==='ta')return `<div class="ai"><span class="lb">${esc(q.k)}</span><textarea rows="2" data-at="${esc(k)}" aria-label="${esc(q.k)}">${esc(x.t||'')}</textarea></div>`;
   if(q.t==='tx')return `<div class="ai"><div class="al"><span>${esc(q.k)}</span>${tx(q.ph)}</div></div>`;
-  return `<div class="ai"><span class="lb">${esc(q.k)}${tag}${q.max?` <small>最多 ${q.max} 個</small>`:''}</span>${q.o.length?`<div class="chips">${q.o.map(o=>bt(o)).join('')}</div>`:''}${q.t==='pe'||q.ph?tx(q.ph||'其他發現'):''}</div>`}
+  return `<div class="ai"><span class="lb">${esc(q.k)}${tag}${q.max?` <small>最多 ${q.max} 個</small>`:''}</span>${q.o.length?`<div class="chips">${q.o.filter(o=>!q.ao||!q.ao.includes(o)||c.includes(o)||!kid(aV())).map(o=>bt(o)).join('')}</div>`:''}${q.t==='pe'||q.ph?tx(q.ph||'其他發現'):''}</div>`}
 const aTi=(t,n)=>t+(n?`　已填 ${n} 題`:'');
 function drawAdm(id){const v0=$('v-adm');if(!(get('a:'+id)||{})._){location.hash='#list';return}cur=aR=id;const v=aV(),ae=document.activeElement,B=v0.contains(ae)?[...v0.querySelectorAll('button,summary')].indexOf(ae):-1;
   const bulk=(s,g)=>`<div class="row"><button data-ab="${esc(s.s+'|'+(g?g.g:''))}">${g?'其餘都問過，皆否認':'其餘疾病都問過，皆否認'}</button></div>`;
@@ -419,6 +425,7 @@ function aTap(k,o){flushA();const v=aV(),[s,q]=(()=>{for(const s of aSecs(v))for
 function aSel(k,val){const S=ADM.S.find(s=>k.startsWith(s.s+'/')),q=S.q.find(q=>S.s+'/'+q.k===k);setA(o=>{o[k]={c:val?[val]:[]};if(!q.nl)return;for(const n of q.nv.slice(1)){const j=S.s+'/'+n;if(val===q.nl)o[j]={c:[val]};else if(((o[j]||{}).c||[])[0]===q.nl)delete o[j]}})}
 $('v-adm').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.a)aTap(d.a,d.av);
+  else if(d.am)aName(d.am,d.av);
   else if(d.af){flushA();setA(o=>{o['基本/表單']={c:[d.af]}});drawAdm(aR)}
   else if(d.an){flushA();aSel(d.an,b.getAttribute('aria-pressed')==='true'?'':b.textContent);drawAdm(aR)}
   else if('acp' in d){flush();copy(b,admText(cur),'沒有內容')}
