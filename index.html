@@ -14,14 +14,30 @@
 <div class="rt"><small id="upd" title="清單產生時間"></small><div class="mode" id="mode" hidden><button data-mode="m">主責</button><button data-mode="d">值班</button></div></div></div>
 <nav id="nav" hidden><a href="#list">清單</a><a href="#import">匯入</a><a href="#notes">筆記</a><a href="#out">已移出</a><a href="#set">設定</a><button id="st" title="立即同步"></button></nav></header>
 <main>
-<div id="warn"></div>
+<div id="warn"></div><div id="nameb"></div><div id="locb"></div>
 <form id="login" hidden>
   <h2>登入</h2>
+  <label for="un">帳號</label><input type="text" class="ac" id="un" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
   <label for="pw">密碼</label><input type="password" id="pw" autocomplete="current-password" required>
+  <div id="npb" hidden><label for="np1">新密碼，至少 8 個字</label><input type="password" id="np1" autocomplete="new-password"><label for="np2">再輸入一次新密碼</label><input type="password" id="np2" autocomplete="new-password"></div>
   <label class="ck"><input type="checkbox" id="trust">信任這台裝置</label>
   <p class="sub">信任的裝置不必再輸入密碼，沒有網路也能使用，資料會留在裝置上。公用電腦不可勾選。</p>
   <button class="main" id="lgo">登入</button>
   <div id="lmsg" role="alert"></div>
+  <p class="alt">有邀請碼的人可以<button type="button" class="lk" id="toreg">註冊帳號</button></p>
+</form>
+<form id="reg" class="pw" hidden>
+  <h2>註冊帳號</h2>
+  <label for="rc">邀請碼</label><input type="text" id="rc" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required>
+  <label for="rn">帳號，3 到 20 個英文字母或數字</label><input type="text" id="rn" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required>
+  <label for="r1">密碼，至少 8 個字</label><input type="password" id="r1" autocomplete="new-password" required>
+  <label for="r2">再輸入一次密碼</label><input type="password" id="r2" autocomplete="new-password" required>
+  <label class="ck"><input type="checkbox" id="rt">信任這台裝置</label>
+  <p class="sub">新帳號為使用者（lv1），病人資料只存在登入的裝置，不上傳雲端，換裝置或清除瀏覽器資料就會不見。沒有勾選信任的裝置，關閉分頁後資料全部消失。公用電腦不可勾選。</p>
+  <p class="sub">管理者把等級調到高級（lv5）以上後，才能跨裝置同步，資料會存放在管理者的 Google 雲端硬碟。</p>
+  <button class="main" id="rgo">註冊</button>
+  <div id="rmsg" role="alert"></div>
+  <p class="alt"><button type="button" class="lk" id="tolog">回登入</button></p>
 </form>
 <div id="v-list" hidden>
   <div class="sticky"><input type="search" id="q" placeholder="床號、姓名、診斷、藥名、檢驗" aria-label="搜尋" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
