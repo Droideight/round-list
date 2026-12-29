@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261229e', API=self.WARD_API||'';
+const VER='20261229f', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -206,14 +206,15 @@ function drawBed(r){const P=pts(),p=P.find(x=>x.r===r);if(!p){location.hash='#li
 
 // ---------- 筆記框與快速片語 ----------
 const PH={常用:['無任何不適','無發燒','食慾佳','活動力佳','睡眠可','症狀改善','症狀同前','MBD'],
- 症狀:['發燒','咳嗽','流鼻水','痰','喘','喉嚨痛','嘔吐','腹痛','腹瀉','頭痛','皮疹','傷口痛'],
+ 症狀:['發燒','咳嗽','流鼻水','痰','喘','喉嚨痛','嘔吐','腹痛','腹瀉','便秘','頭痛','皮疹','傷口痛'],
  飲食排泄:['食慾差','進食量少','喝水可','NPO','尿量正常','尿量少','已解便','未解便'],
  家屬:['詢問病情','詢問出院時間','已解釋病情','同意檢查'],
  動向:['今日出院','明日出院','續住院觀察','等報告','待會診'],
  主治:['開藥','停藥','換藥','調劑量','抽血','排影像','會診','可出院']};
 for(const c in self.MGDEF.cats)PH[c]=self.MGDEF.cats[c];
 const CATS=['常用','症狀','檢查','傷口','活動','飲食排泄','家屬','動向','主治'];
-const phr=()=>({...PH,...get('phr','s')}); // 沒有自訂過的分類用預設
+// 沒有自訂過的分類用預設。「症狀」在便秘加入預設之前就自訂過的，補上便秘；之後再存過（_v）就照使用者的，刪掉也不會再出現
+const phr=()=>{const u=get('phr','s')||{},r={...PH,...u},L=u.症狀;if(L&&!u._v&&!L.some(x=>/便[秘祕]/.test(x))){const i=L.indexOf('腹瀉')+1||L.length;r.症狀=[...L.slice(0,i),'便秘',...L.slice(i)]}return r};
 let cat='常用',pre='無',edP=false,dT=0,dSave=null,open=false,clr=null; // clr：剛清除、可復原的文字
 // 編輯中的筆記存在 d:病人:e，值為 { k:筆記的鍵, t, at, kind }；新筆記的草稿另存，互不覆蓋
 const editing=id=>{const e=get('d:'+id+':e');return e&&e.k?e:null};
@@ -228,8 +229,8 @@ function chips(){const L=phr()[cat]||[],b=$('nch');if(!b)return;
   b.innerHTML=edP?L.map((x,i)=>`<div class="ed"><span>${esc(x)}</span><button data-pm="${i}" data-d="-1" ${i?'':'disabled'} aria-label="${esc(x)} 上移">上移</button><button data-pm="${i}" data-d="1" ${i<L.length-1?'':'disabled'} aria-label="${esc(x)} 下移">下移</button><button class="danger" data-px="${i}">刪除</button></div>`).join('')+`<div class="ed"><input id="padd" maxlength="40" aria-label="新增片語" placeholder="新增片語"><button id="paddb">新增</button></div>`
    :(cat==='症狀'?`<div class="pre">${['有','無','改善','變差'].map(x=>`<button data-pre="${x}" aria-pressed="${x===pre}">${x}</button>`).join('')}</div>`:'')+`<div class="chips">${L.map((x,i)=>`<button data-ph="${i}">${esc(x)}</button>`).join('')}</div>`;
   if(edP){const add=()=>{const v=$('padd').value.trim();if(v&&!L.includes(v)){savePh([...L,v]);$('padd').focus()}};$('paddb').onclick=add;$('padd').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()}}}
-const savePh=L=>{put([['phr',{...get('phr','s'),[cat]:L}]],'s');chips()};
-function boxState(id,msg){const t=$('nt'),s=$('nst');if(!t)return;const has=t.value.trim();e=editing(id),un=has&&(!e||t.value!==(get(e.k)||{}).t),key=mode+id+kind();if(has&&clr&&clr.key===key)clr=null;
+const savePh=L=>{put([['phr',{...get('phr','s'),[cat]:L,...(cat==='症狀'?{_v:1}:{})}]],'s');chips()};
+function boxState(id,msg){const t=$('nt'),s=$('nst');if(!t)return;const has=t.value.trim(),e=editing(id),un=has&&(!e||t.value!==(get(e.k)||{}).t),key=mode+id+kind();if(has&&clr&&clr.key===key)clr=null;
   const back=!has&&clr&&clr.key===key;s.className=un?'un':msg?'ok':'';s.textContent=un?'尚未存檔':msg||(back?'已清除':'');$('nsave').disabled=!has;$('nclr').hidden=!has&&!back;$('nclr').textContent=back?'復原':'清除';odr(id)}
 function odr(id){const o=$('odr'),t=$('nt');if(o&&t&&id!=='_g')o.textContent=editing(id)?(t.value!==(get(editing(id).k)||{}).t?'編輯尚未存檔，輸出的是原本的內容。':''):t.value.trim()?'有內容尚未存檔，不會輸出。':''}
 function fill(id){const k=kind(),t=$('nt'),e=editing(id),vs=e?e.kind==='vs':k==='vs';t.value=(get('d:'+id+':'+k)||{}).t||'';$('nb').className='box '+(vs?'vs':'')+(e?' edit':'');$('neh').hidden=!e;$('nvs').hidden=!!e;if(e)$('neh').firstChild.textContent=`編輯 ${when(e.at)} 的${vs?'主治交代':'筆記'}`;$('ncat').value=cat;$('nvs').setAttribute('aria-pressed',k==='vs');$('nedp').textContent=edP?'完成':'編輯片語';
