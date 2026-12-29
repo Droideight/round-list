@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230c', API=self.WARD_API||'';
+const VER='20261230d', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -99,13 +99,17 @@ function put(ops,s=mode){ // ops：[[鍵, 值或 null], …]
 const pend=()=>SP.reduce((n,s)=>n+Q[s].size,0);
 
 // ---------- 與後端同步 ----------
-let sT=0,busy=null,last=0,fail=false;
-async function call(o){const c=new AbortController,t=setTimeout(()=>c.abort(),45000);
+let sT=0,busy=null,busyA=null,t0=0,ac=null,rt=0,last=0,fail=false;
+async function call(o){const c=new AbortController,t=setTimeout(()=>c.abort(),45000);if(o.op==='sync')ac=c;
   try{const r=await fetch(API,{method:'POST',body:JSON.stringify(o),signal:c.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});return await r.json()}finally{clearTimeout(t)}}
-function sync(){if(busy)return busy.then(()=>unsent()&&!fail?sync():0);if(!auth)return Promise.resolve();clearTimeout(sT);busy=doSync().finally(()=>{busy=null;state()});state();return busy}
+// want：一定要在目前這一次結束後再同步一次（按同步、回到頁面）。換了帳號時，前一個帳號的請求直接放棄
+function sync(want){if(busy){if(busyA!==auth&&ac)ac.abort();return want===true||busyA!==auth?busy.then(()=>sync()):busy.then(()=>unsent()&&!fail?sync():0)}if(!auth)return Promise.resolve();clearTimeout(sT);busyA=auth;t0=Date.now();
+  busy=doSync().finally(()=>{busy=null;if(!fail)rt=0;else if(auth&&rt<4){clearTimeout(sT);sT=setTimeout(sync,[1500,4000,10000,20000][rt++])}state()});state();return busy}
+// 手機切回頁面時，切走前送出的請求可能已經斷掉而沒有回應，放棄重送
+function wake(){if(!auth)return;idle();newDay();rt=0;if(busy&&Date.now()-t0>6000&&ac)ac.abort();sync(true)}
 async function doSync(){const me=auth,sent={},ops={},loc=isLoc(); // 一次最多送 1000 項，其餘下一輪接著送
   SP.forEach(s=>{const L=loc?[]:[...Q[s]].sort((a,b)=>(b[0][0]==='p')-(a[0][0]==='p')).slice(0,1000);sent[s]=new Map(L);if(L.length)ops[s]=L.map(([k,u])=>({k,u,v:E[s].has(k)?E[s].get(k):null}))});
-  let r;try{r=await call({op:'sync',t:me.t,since:{...rev},ops})}catch(e){fail=true;return}
+  let r;try{r=await call({op:'sync',t:me.t,since:{...rev},ops})}catch(e){if(auth===me)fail=true;return}
   if(auth!==me)return;
   if(r.err==='auth'){await lock('這台裝置已登出，需重新登入。',false,true);return}
   if(r.me&&JSON.stringify(r.me)!==JSON.stringify(auth.me)){const w=auth.me&&auth.me.sync;auth.me=r.me;if(r.me.sync)delete auth.loc;if(w!==undefined&&w!==r.me.sync)auth.note=r.me.sync?'up':'down';const a=auth;store(['kv'],k=>k.put(a,'auth'));nameBar();if(here()[0]==='set'&&!document.activeElement.closest('form'))drawSet()}
@@ -123,11 +127,11 @@ async function doSync(){const me=auth,sent={},ops={},loc=isLoc(); // 一次最�
   if(unsent()){clearTimeout(sT);sT=setTimeout(sync,300)}
   moveAdm();if(ch)refresh();if(!last1){last1=1;migrate()}}
 let last1=0;
-function state(){const b=$('st'),n=pend();b.className=fail?'bad':'';b.textContent=!auth?'':isLoc()?'只存本機':busy?'同步中':fail?(n?`離線，${n} 項待傳`:'離線'):n?`${n} 項待傳`:last?'已同步':''}
-$('st').onclick=()=>sync();
+function state(){const b=$('st'),n=pend();b.className=fail?'bad':'';b.textContent=!auth?'':isLoc()?'只存本機':busy&&!fail?'同步中':fail?(n?`離線，${n} 項待傳`:'離線'):n?`${n} 項待傳`:last?'已同步':''}
+$('st').onclick=()=>{fail=false;rt=0;sync(true)};
 const newDay=()=>{if(auth&&$('ck')&&cur&&cur!=='_g'&&ckK!==ckKey())refresh()};
-setInterval(()=>{if(auth&&!document.hidden){idle();newDay();if(!isLoc()||Date.now()-last>3e5||self.WARD_POLL)sync();if($('invc')&&!lvAsk&&!$('adm').querySelector('[data-arm],select:focus'))admin()}},self.WARD_POLL||45000);
-addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(auth){idle();newDay();sync()}});
+setInterval(()=>{if(auth&&!document.hidden){idle();newDay();if(self.WARD_POLL||Date.now()-Math.max(last,t0)>(isLoc()?3e5:Date.now()-act<12e4?14e3:44e3))sync();if($('invc')&&!lvAsk&&!$('adm').querySelector('[data-arm],select:focus'))admin()}},self.WARD_POLL||15000);
+addEventListener('online',wake);addEventListener('pageshow',e=>{if(e.persisted)wake()});document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else wake()});
 addEventListener('beforeunload',e=>{flush();if(pend()&&(!auth||!auth.trust))e.preventDefault()});addEventListener('pagehide',()=>flush());
 
 // ---------- 登入與鎖定 ----------
@@ -623,7 +627,7 @@ function route(){flush();const [v,h]=here();document.body.className=mode==='d'?'
   draw(v,h);if(nw){at=mode+h;scrollTo(0,v==='list'?pos.list||0:v==='bed'?document.querySelector('header').offsetHeight+13:0);
     if(v==='bed'&&terms().length){const m=$('v-bed').querySelector('mark');if(m)m.scrollIntoView({block:'center'})}}}
 // 其他裝置的變更進來時重畫，但不打斷正在輸入的框
-function refresh(){if(!auth)return;const [v]=here(),a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.id!=='q';$('upd').textContent=get('stamp')||'';
+function refresh(){if(!auth)return;const [v]=here(),a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.id!=='q'&&a.type!=='checkbox'&&a.offsetParent&&v!=='list';$('upd').textContent=get('stamp')||'';
   if(v==='import'||v==='set')return;if(typing||dSave||aF.size){if(v==='bed'){if($('bf'))$('bf').innerHTML=flags(cur);drawNL(cur)}return}
   const y=scrollY,c=cat,ep0=edP,o=open;route();cat=c;edP=ep0;open=o;if(v==='bed'||v==='notes'){fill(cur);drawNL(cur)}scrollTo(0,y)}
 addEventListener('scroll',()=>{if(at===mode+here()[1])lastY=scrollY},{passive:true});addEventListener('hashchange',route);
