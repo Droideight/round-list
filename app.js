@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230r', API=self.WARD_API||'';
+const VER='20261230s', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -232,13 +232,14 @@ function vitals(S,ref){const o={},Y=new Date(ref).getFullYear(),set=(k,v,t)=>{if
 const vC=new WeakMap;function vG(id){const p=get('p:'+id),v=p&&get('s:'+id+':'+p.date);if(!v||!self.WARD_RISK)return null;const c=vC.get(v);if(c&&c.age===p.age)return c.x;const ref=tMs(v.stamp),q=ref?WARD_RISK(vitals(v.s,ref),ageY(p.age)):{lv:'-',why:'清單沒有時間'},x={v:q.lv,why:q.why,at:ref||tMs(p.date),vs:1};vC.set(v,{age:p.age,x});return x}
 // 手動等級存在 g:病人 { v, at }，匯入清單不會動到。AI 建議另存 gs:病人 { v, why, at, stamp }，每次匯入更新。
 // 顯示時手動的優先；沒有手動才用 AI 的；兩者都沒有就顯示 -
-const GR=[['A1','非常不穩定，隨時可能死亡'],['A2','介於 B 與 A1 之間'],['B','有警訊，有可能惡化'],['C','穩定'],['-','無法判斷']],gN=v=>GR.some(x=>x[0]===v)?v:'-',sG=id=>get('gs:'+id)||vG(id),gOf=id=>gN((get('g:'+id)||sG(id)||{}).v),gI=id=>GR.findIndex(x=>x[0]===gOf(id)),gCl=v=>v==='-'?'N':v;
+const GR=[['A1','非常不穩定，隨時可能死亡'],['A2','介於 B 與 A1 之間'],['B','有警訊，有可能惡化'],['C','穩定'],['-','無法判斷']],gN=v=>GR.some(x=>x[0]===v)?v:'-',sG=id=>{const a=get('gs:'+id);if(!a)return vG(id);if(/PEWS|NEWS2/.test(a.why||''))return a;const v=vG(id);if(!v||v.v==='-')return a;if(gN(a.v)==='-')return v; // 新書籤已經合併過；舊書籤的 AI 分級在這裡和生命徵象取較嚴重的，規則同書籤 riskMerge
+  const R=['C','B','A2','A1'],i=R.indexOf(a.v),j=R.indexOf(v.v),w=(Math.abs(i-j)>1?'不一致，請確認；':'');return j>i?{...v,why:w+v.why,o:`AI 建議 ${a.v}${a.why?'：'+a.why:''}`}:{...a,why:w+(a.why||''),o:`依生命徵象 ${v.v}：${v.why}`}},gOf=id=>gN((get('g:'+id)||sG(id)||{}).v),gI=id=>GR.findIndex(x=>x[0]===gOf(id)),gCl=v=>v==='-'?'N':v;
 const mS=new Set;try{if(localStorage.getItem('phop')==='1')mS.add('ph')}catch(e){}
 const mn=(k,l,h,c='')=>`<div class="mn ${c}${mS.has(k)?' on':''}" data-m="${esc(k)}"><button data-mn="${esc(k)}" aria-expanded="${mS.has(k)}">${l}</button><div class="ml">${h}</div></div>`;
 function mSet(k,on){on?mS.add(k):mS.delete(k);document.querySelectorAll('[data-m]').forEach(x=>{if(x.dataset.m===k){x.classList.toggle('on',on);x.querySelector('[data-mn]').setAttribute('aria-expanded',on)}});if(k==='ph')try{localStorage.setItem('phop',on?'1':'0')}catch(e){}}
 let gO=null,fG='',gS=false;try{gS=localStorage.getItem('gsort')==='1'}catch(e){}
 const grBtn=id=>{const m=get('g:'+id),g=m||sG(id),v=gOf(id),old=g&&!g.vs&&v!=='-'&&day(g.at)!==day(now()),tx=[g&&!m&&!(g.vs&&v==='-')?(g.vs?'徵象':'AI'):'',old?md(day(g.at)):''].filter(Boolean).join(' ');return `<button class="gr g${gCl(v)}" data-gt="${esc(id)}" aria-expanded="${gO===id}" aria-label="危險分級 ${v}${tx?'，'+tx.replace('徵象','依生命徵象'):''}"><b>${v}</b>${tx?`<small>${tx}</small>`:''}</button>`};
-const grPick=id=>{if(gO!==id)return'';const g=get('g:'+id),s=sG(id),v=g?gOf(id):'';return `<div class="gp">${GR.map(x=>`<button class="g${gCl(x[0])}" data-gv="${x[0]}" data-p="${esc(id)}" aria-pressed="${x[0]===v}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}${g?`<p class="sub">${when(g.at)} 設定</p>`:''}${s?`<p class="sub">${s.vs?md(day(s.at))+' 依生命徵象':'AI 建議'} <b class="n">${esc(gN(s.v))}</b>${s.why?'：'+esc(s.why):''}${s.vs&&s.v!=='-'?'，未計意識與用氧':''}</p>${g?`<button class="ga" data-ga="${esc(id)}">改用 AI 建議</button>`:''}`:''}</div>`};
+const grPick=id=>{if(gO!==id)return'';const g=get('g:'+id),s=sG(id),v=g?gOf(id):'';return `<div class="gp">${GR.map(x=>`<button class="g${gCl(x[0])}" data-gv="${x[0]}" data-p="${esc(id)}" aria-pressed="${x[0]===v}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}${g?`<p class="sub">${when(g.at)} 設定</p>`:''}${s?`<p class="sub">${s.vs?md(day(s.at))+' 依生命徵象':'AI 建議'} <b class="n">${esc(gN(s.v))}</b>${s.why?'：'+esc(s.why):''}${s.vs&&s.v!=='-'?'，未計意識與用氧':''}${s.o?'；'+esc(s.o):''}</p>${g?`<button class="ga" data-ga="${esc(id)}">改用 AI 建議</button>`:''}`:''}</div>`};
 const flags=(id,bar)=>`<div class="flags${bar?' bar7':''}">${bar?grBtn(id):''}${FL.map(f=>`<button data-f="${f[0]}" data-p="${esc(id)}" aria-pressed="${isOn(id,f[0])}" aria-label="${f[2]}">${f[1]}</button>`).join('')}${bar?grPick(id):''}</div>`;
 const since=()=>mode==='d'&&get('epoch')?get('epoch').at:new Date(new Date(now()).setHours(0,0,0,0)).getTime();
 
