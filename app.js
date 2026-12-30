@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230m', API=self.WARD_API||'';
+const VER='20261230n', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -706,7 +706,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');for(con
 const pos={};let at='',lastY=0;const VW=['list','bed','adm','notes','import','out','set'];
 const here=()=>{if(isG()&&!/^#adm-\w+$/.test(location.hash))return ['list','list'];const h=location.hash.slice(1);return /^(bed|adm)-\w+$/.test(h)?[h.slice(0,3),h]:VW.includes(h)&&h!=='bed'&&h!=='adm'?[h,h]:['list','list']};
 function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(v==='adm')drawAdm(h.slice(4));if(v==='notes')drawNotes();if(v==='out')drawOut();if(v==='set')drawSet();if(v==='import')drawPlan()}
-function route(){flush();const [v,h]=here();document.body.dataset.v=v;document.body.className=mode==='d'?'duty':isG()?'guest':'';if(isG()&&h!=='set'&&!/^#adm-/.test(location.hash))history.replaceState(null,'','#admit');document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#00594f';
+function route(){flush();const [v,h]=here();document.body.dataset.v=v;document.body.className=mode==='d'?'duty':isG()?'guest':'';if(isG()&&h!=='set'&&!/^#adm-/.test(location.hash))history.replaceState(null,'','#admit');document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#3a8347';
   front();$('nav').hidden=$('mode').hidden=!auth||isG();for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','notes','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));if(!auth){at='';setup();return}
   const nw=at!==mode+h;if(nw&&/^[md]adm-/.test(at)&&at[0]===mode){const k='a:'+at.slice(5),x=get(k);if(x&&x._&&x._.auto&&!aAny(x))put([[k,null]])}if(nw){for(const k of [...mS])if(k!=='ph')mSet(k,false);if(at)pos[at.slice(1)]=lastY;open=false;edP=false;eB=gO=null;if(v!=='list')sel=undo=null;if(v!=='notes'&&v!=='bed'&&v!=='adm')cur=null;if(v!=='set')tmpPw=lvAsk=null;if(v==='bed'||v==='notes')cat='常用'}
