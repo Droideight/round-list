@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230p', API=self.WARD_API||'';
+const VER='20261230q', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -211,7 +211,13 @@ function addWard(L){if(!L.some(p=>ward(p.bed))||L.every(p=>ward(p.bed)))return L
   return L.map(p=>{if(ward(p.bed)||!/^\d/.test(p.bed))return p;const h=W.get(p.id+'|'+p.bed),w=h?one(h):of((get('s:'+p.id+':'+p.date)||{}).stamp);return w?{...p,bed:w+' '+p.bed}:p})}
 const pts=()=>addWard([...E[mode]].filter(([k,v])=>k.startsWith('p:')&&!v.out).map(([k,v])=>({id:k.slice(2),...v}))).sort(bedSort);
 const outs=()=>addWard([...E[mode]].filter(([k])=>k.startsWith('p:')).map(([k,v])=>({id:k.slice(2),...v}))).filter(p=>p.out).sort((a,b)=>b.out-a.out);
-const snap=(p,d)=>get('s:'+p.id+':'+(d||p.date))||{s:[]};
+// 清單上的身高、體重是「-」時，用同一位病人同一次住院、較早清單裡最近一筆補上，保留測量日期並註明沿用。只在讀取時補，存的內容不變
+// 住院日不同、沒有病歷號、或清單比要看的那天新，都不採用：兒科用體重算藥，寧可空著也不可拿錯
+const HW=/^(\s*身高)([\s　]*)(.*?)([\s　]+體重)([\s　]*)(.*?)\s*$/,admD=v=>(/^\s*(\d+\/\d+)/.exec((v&&v.row||{}).adm||'')||[])[1];
+function hwOf(id,D,cur){const r=['',''],a=admD(cur);if(id[0]!=='c'||!a)return r;for(const d of days(id)){if(d>=D)continue;if(new Date(D)-new Date(d)>300*864e5)break;const v=get('s:'+id+':'+d);if(admD(v)!==a)continue;
+    for(const x of v.s)if(!x.t)for(const b of x.b){const m=b.k==='p'&&HW.exec(b.v);if(m)[m[3],m[6]].forEach((t,i)=>{if(!r[i]&&/\d/.test(t))r[i]=/[)）]$/.test(t)?t.replace(/([)）])$/,'，沿用$1'):t+'('+md(d)+' 清單，沿用)'})}
+    if(r[0]&&r[1])break}return r}
+function snap(p,d){const D=d||p.date,v=get('s:'+p.id+':'+D);if(!v)return {s:[]};let hit=false;const S=v.s.map(x=>x.t?x:{...x,b:x.b.map(b=>{const m=b.k==='p'&&HW.exec(b.v);if(!m||(/\d/.test(m[3])&&/\d/.test(m[6])))return b;const o=hwOf(p.id,D,v),h=/\d/.test(m[3])?m[3]:o[0]||m[3],w=/\d/.test(m[6])?m[6]:o[1]||m[6];hit=true;return {...b,v:m[1]+m[2]+h+m[4]+m[5]+w}})});return hit?{...v,s:S}:v}
 const days=id=>[...E[mode].keys()].filter(k=>k.startsWith('s:'+id+':')).map(k=>k.split(':')[2]).sort().reverse();
 const notes=id=>[...E[mode]].filter(([k])=>k.startsWith('n:'+id+':')).map(([k,v])=>({k,...v})).sort((a,b)=>b.at-a.at);
 // ---------- 危險分級 ----------
