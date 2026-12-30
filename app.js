@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230t', API=self.WARD_API||'';
+const VER='20261230u', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -565,7 +565,12 @@ function drawAdm(id){const v0=$('v-adm');if(!(get('a:'+id)||{})._){location.hash
    aSecs(v).map(s=>{const o='a'+ADM.S.findIndex(x=>x.s===s.s),h=s.G?aGrp(s,v).map((g,i)=>sec(o+'.'+g.g,aTi(esc(g.g),g.q.filter(q=>aText(q,v[aKey(s,g,q)])).length),g.q.map(q=>aItem(aKey(s,g,q),q,v[aKey(s,g,q)])).join('')+(s.bulk?bulk(s,g):''),!!g.sur)).join(''):s.q.map((q,i)=>(aShow(s,q,v)?aItem(aKey(s,null,q),q,v[aKey(s,null,q)]):'')+(s.bulk===i+1?bulk(s):'')).join('');return sec(o,aTi(s.s,aN(s,v)),h,!!s.on)}).join('')+
    `<div id="ao"></div><div class="row"><button class="danger" data-axs="${esc(id)}">刪除這一份</button></div>`;
   if(B>=0){const e=v0.querySelectorAll('button,summary')[B];if(e)e.focus({preventScroll:true})}drawAo()}
-function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+`<div class="row"><button class="main" data-acp ${t?'':'disabled'}>${isG()?"複製":"複製給機器鵝"}${n?`（${n} 題）`:''}</button></div>`+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')+askReg())}
+// 「下一步」：連結、書籤全文與步驟在 kit.json，正本與產生方式見 整合_手機版與機器鵝/接病人下一步/
+let kit=null,kitB=false;
+function kitLoad(){if(kit||kitB)return;kitB=true;fetch('kit.json').then(r=>r.json()).then(o=>{kit=o;if(here()[0]==='adm'&&$('ao'))drawAo()}).catch(()=>{}).finally(()=>setTimeout(()=>kitB=false,5000))}
+function kitBox(){kitLoad();const o=kit;if(!o)return '';
+  return sec('anx',esc(o.title),`<ol class="nx">${o.steps.map(x=>`<li>${esc(isG()&&x.g||x.t)}${x.a==='url'&&o.url?`<div class="row"><a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">打開 Admission 機器鵝</a></div>`:x.a==='bookmark'?`<div class="row"><button data-kb>複製書籤 ${esc(o.bookmarkVer)}</button></div>`:''}${x.n?`<span class="sub">${esc(x.n)}</span>`:''}</li>`).join('')}</ol>`,true)}
+function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+`<div class="row"><button class="main" data-acp ${t?'':'disabled'}>${isG()?"複製":"複製給機器鵝"}${n?`（${n} 題）`:''}</button></div>`+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')+kitBox()+askReg())}
 function aHead(){const v=aV();$('v-adm').querySelectorAll('details[data-o^=a]').forEach(d=>{const [i,g]=d.dataset.o.slice(1).split(/\.(.*)/),n=(ADM.S[i]||{}).s,s=aSecs(v).find(x=>x.s===n);if(!s)return;const G=g&&s.G.find(x=>x.g===g);if(g&&!G)return;d.firstElementChild.textContent=G?aTi(g,G.q.filter(q=>aText(q,v[aKey(s,G,q)])).length):aTi(s.s,aN(s,v))})}
 function aTap(k,o){flushA();const v=aV(),[s,q]=(()=>{for(const s of aSecs(v))for(const [kk,q] of aItems(s,v))if(kk===k)return [s,q];return []})();if(!q)return;
   setA(a=>{const x=a[k]=a[k]||{},c=x.c||[],on=c.includes(o),x0=q.t==='pe'?(q.n?q.o[0]:''):q.x0?q.o[0]:'';delete x.a;
@@ -576,7 +581,7 @@ function aTap(k,o){flushA();const v=aV(),[s,q]=(()=>{for(const s of aSecs(v))for
   drawAdm(aR)}
 // 菸、檳榔選「從未」時三題一起填；改成別的答案時，另外兩題的「從未」一併清掉
 function aSel(k,val){const S=ADM.S.find(s=>k.startsWith(s.s+'/')),q=S.q.find(q=>S.s+'/'+q.k===k);setA(o=>{o[k]={c:val?[val]:[]};if(!q.nl)return;for(const n of q.nv.slice(1)){const j=S.s+'/'+n;if(val===q.nl)o[j]={c:[val]};else if(((o[j]||{}).c||[])[0]===q.nl)delete o[j]}})}
-$('v-adm').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+$('v-adm').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if('kb' in d){copy(b,kit&&kit.bookmark,'無法複製');return}
   if(d.a)aTap(d.a,d.av);
   else if(d.am)aName(d.am,d.av);
   else if(d.af){flushA();setA(o=>{o['基本/表單']={c:[d.af]}});drawAdm(aR)}
