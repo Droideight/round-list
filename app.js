@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230k', API=self.WARD_API||'';
+const VER='20261230l', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -197,7 +197,7 @@ $('mode').onclick=e=>{const m=e.target.dataset.mode;if(!m||m===mode)return;flush
 try{mode=localStorage.getItem('mode')==='d'?'d':'m'}catch(e){}
 
 // ---------- 病人、狀態、筆記 ----------
-const FL=[['D','危','危險'],['E','事','有事'],['V','VS','VS 查過房'],['W','寫','已寫'],['H','交','交班'],['S','看','已看']],STAY='DEH';
+const FL=[['V','VS','VS 查過房'],['S','R','R 看過'],['E','事','有事'],['H','交','交班'],['W','寫','已寫']],STAY='DEH'; // D 是停用的「危」，只用來提醒補分級
 const ep=()=>(get('epoch')||{}).id||'';
 const isOn=(p,f)=>{const v=get('f:'+p+':'+f);return !!v&&(STAY.includes(f)||v.ep===ep())};
 // 書籤只在一份清單跨病房時才寫病房代號，所以不同天的清單混在一起時，同一床會有「05-2」和「11D 05-2」兩種寫法。
@@ -231,10 +231,11 @@ const terms=()=>q.toLowerCase().split(/\s+/).filter(Boolean);
 function hl(s,T){s=String(s??'');if(!T.length)return esc(s);const re=new RegExp('('+T.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','gi');
   return s.split(re).map((x,i)=>i%2?`<mark>${esc(x)}</mark>`:esc(x)).join('')}
 function snip(s,T){const i=Math.min(...T.map(t=>{const j=s.toLowerCase().indexOf(t);return j<0?1e9:j}));const a=Math.max(0,i-18);return (a?'…':'')+s.slice(a,a+90)+(s.length>a+90?'…':'')}
-const FS=[['+D','危險'],['+E','有事'],['+H','交班'],['-V','VS 未查'],['-W','未寫'],['-S','未看'],['+V','VS 已查'],['+W','已寫'],['+S','已看']];
+const FS=[['-V','VS 未查'],['-S','R 未看'],['+E','有事'],['+H','交班'],['-W','未寫'],['+V','VS 已查'],['+S','R 已看'],['+W','已寫']];
 const admRows=L=>L.map(x=>{const n=aCount(x.v);return `<div class="cf"><div><a href="#adm-${esc(x.id)}"><b>${esc(x.m.n)}</b></a> <span class="sub">${when(x.m.at)}　${aVer(kid(x.v))}　${n?`已填 ${n} 題`:'尚未填寫'}${aWarn(x.v)?`<br>${aWarn(x.v)}`:''}</span></div><button data-acx="${esc(x.id)}" ${n?'':'disabled'}>複製</button><button class="danger" data-adx="${esc(x.id)}">刪除</button></div>`}).join('');
 function drawGuest(){const L=adms();$('rows').innerHTML=`<h2>接病人</h2>`+(L.length?admRows(L):'<p>目前沒有內容。</p>')+`<div class="row"><button class="main" data-anew>新增一份</button>${L.length?'<button class="danger" data-gx>清除全部</button>':''}</div>`+askReg()}
 const askReg=()=>gAsk&&isG()?'<div class="msg un"><span>想管理整份病人清單？</span><a class="btn" href="#reg">申請帳號</a></div>':'';
+const oldD=P=>P.filter(p=>isOn(p.id,'D')&&!get('g:'+p.id)&&!get('gs:'+p.id)); // 以前標過「危」、還沒分級的病人
 function drawList(){if(isG())return drawGuest();const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter(Boolean))],vs=[...new Set(P.map(p=>p.vs).filter(Boolean))].sort();
   if(!wards.includes(fW))fW='';if(!vs.includes(fV))fV='';
   const opt=(a,v,l)=>`<option value="">${l}</option>`+a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
@@ -255,7 +256,8 @@ function drawList(){if(isG())return drawGuest();const P=pts(),wards=[...new Set(
     h+=sel?`<div class="bed"><label class="pk"><input type="checkbox" data-sel="${esc(p.id)}" ${sel.has(p.id)?'checked':''}><span>${info}</span></label><b class="gr g${gCl(gOf(p.id))}">${gOf(p.id)}</b></div>`:`<div class="bed"><a href="#bed-${esc(p.r)}">${info}</a>${grBtn(p.id)}${flags(p.id)}</div>`});
   if(!P.length)sel=null;
   const AL=sel||T.length||fW||fV||fS||fG?[]:adms();
-  $('rows').innerHTML=(P.some(p=>p.demo)&&!sel?'<div class="msg un"><span>目前是模擬數據，不是真實病人。匯入清單時會自動清除。</span><button data-demox>清除</button></div>':'')+(AL.length?`<div class="ward">接病人　${AL.length} 份</div>`+admRows(AL):'')+(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，7 天內可在「已移出」救回。</span><button data-undo>復原</button></div>`:'')+
+  const OD=sel?[]:oldD(P);
+  $('rows').innerHTML=(OD.length?`<div class="msg od"><p>「危」已由危險分級取代。以下 ${OD.length} 位標過「危」但還沒分級，點姓名選等級：</p><p>${OD.map(p=>`<a href="#bed-${esc(p.r)}">${esc(p.bed)} ${esc(p.name)}</a>`).join('、')}</p><button data-odx>不用再提醒</button></div>`:'')+(P.some(p=>p.demo)&&!sel?'<div class="msg un"><span>目前是模擬數據，不是真實病人。匯入清單時會自動清除。</span><button data-demox>清除</button></div>':'')+(AL.length?`<div class="ward">接病人　${AL.length} 份</div>`+admRows(AL):'')+(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，7 天內可在「已移出」救回。</span><button data-undo>復原</button></div>`:'')+
     (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${sel?'':`<button data-anew>接病人</button><button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`}</div>`+(gOn?`<div class="gb">${GC.map(x=>`<button class="g${gCl(x[0])}" data-gf="${x[0]}" aria-pressed="${fG===x[0]}" aria-label="只看分級 ${x[0]}"><b>${x[0]}</b> ${x[1]}</button>`).join('')}<button data-gs aria-pressed="${gS}">依分級排序</button></div>`:'')+(h||'<p>沒有符合的床。</p>')+
      (sel?'<div class="go"><button data-pickx>取消</button><button data-picka></button><button class="main" data-picko></button></div>':''):`<p>${ready()?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>或<button class="lk" data-demo>使用模擬數據</button>`:'資料下載中'}</p>${ready()?'<div class="row"><button data-anew>接病人</button></div>':''}`);
   if(sel)pickBar()}
@@ -295,10 +297,11 @@ let eB=null;
 const edOf=p=>Object.fromEntries(Object.entries(p.ed||{}).filter(([f,x])=>same(f,x[0],p[f]))); // 舊版頁面匯入過的，手動值已被蓋掉，不再算數
 function setEd(p,o){const x={...get('p:'+p.id)},ed=edOf(x);for(const f in o){if(o[f]===p[f])continue;const from=ed[f]?ed[f][1]:x[f]||'';x[f]=o[f];if(o[f]===from)delete ed[f];else ed[f]=[o[f],from]}if(Object.keys(ed).length)x.ed=ed;else delete x.ed;put([['p:'+p.id,x]])}
 const edTxt=ed=>[ed.bed?`床號 ${ed.bed[1]||'空白'}`:'',ed.vs?`主治 ${ed.vs[1]||'空白'}`:''].filter(Boolean).join('、');
+const pen=id=>`<button class="pen" data-ede="${esc(id)}" aria-label="修改床位、主治" title="修改床位、主治"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3 17l1-4L14 3l3 3L7 16z M12 5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>`;
 function edBox(p,P){const me=eB&&eB.id===p.id,u=a=>[...new Set(a.filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('');
   const dup=me?'':P.filter(x=>x.id!==p.id&&p.bed&&x.bed===p.bed).map(x=>x.name).join('、');
   return (me?`<form id="edf"><div class="edg"><label>病房<input id="edw" list="edwl" maxlength="4" value="${esc(eB.w)}" autocapitalize="characters" autocomplete="off" placeholder="11D"></label><label>床號<input id="edb" maxlength="8" value="${esc(eB.b)}" autocomplete="off" placeholder="05-1"></label><label class="w">主治<input id="edv" list="edvl" maxlength="20" value="${esc(eB.v)}" autocomplete="off"></label></div><datalist id="edwl">${u(P.map(x=>ward(x.bed)))}</datalist><datalist id="edvl">${u(P.map(x=>x.vs))}</datalist><div id="edm" role="alert"></div><div class="row"><button class="main">儲存</button><button type="button" data-edx>取消</button></div></form>`
-    :`<div class="row"><button data-ede="${esc(p.id)}">修改床位、主治</button>${edTxt(edOf(p))?`<button data-edr="${esc(p.id)}">改回清單的</button><span class="sub">已手動修改，清單上是${edTxt(edOf(p))}</span>`:''}</div>`)+(dup?`<div class="msg">同一床還有 ${esc(dup)}。</div>`:'')}
+    :(edTxt(edOf(p))?`<div class="row"><span class="sub">已手動修改，清單上是${edTxt(edOf(p))}</span><button data-edr="${esc(p.id)}">改回清單的</button></div>`:''))+(dup?`<div class="msg">同一床還有 ${esc(dup)}。</div>`:'')}
 function wireEd(p,r){const f=$('edf');if(!f)return;f.oninput=()=>{eB.w=$('edw').value;eB.b=$('edb').value;eB.v=$('edv').value};
   f.onsubmit=e=>{e.preventDefault();const n=s=>s.normalize('NFKC').replace(/\s+/g,' ').trim(),w=n(eB.w).toUpperCase(),v=n(eB.v),bad=m=>{$('edm').innerHTML=`<div class="msg err">${m}</div>`};let b=n(eB.b).toUpperCase().replace(/^(\d)(?=-|$)/,'0$1');
     const bed=(w?w+' ':'')+b;if(bed!==p.bed){if(w&&!/^[A-Z0-9]{2,4}$/.test(w))return bad('病房是 2 到 4 個英文字母或數字，例如 11D。');if(!/^\d[\w-]*$/.test(b))return bad('床號以數字開頭，例如 05-1。')}
@@ -309,7 +312,7 @@ function drawBed(r){const P=pts(),p=P.find(x=>x.r===r);if(!p){location.hash='#li
   $('v-bed').innerHTML=`<div class="sticky bar"><div class="top">${g(i-1,'上一床')}<div class="who">${esc(p.bed)} ${esc(p.name)}<small>${p.demo?"模擬　":""}${esc(p.age)}　${i+1} / ${L.length}</small></div>${g(i+1,'下一床')}</div><div id="bf">${flags(p.id,1)}</div></div>`+
    (secs.length>1?`<div class="jump">${secs.map((s,j)=>`<button data-jump="s${j}">${esc(s.t)}</button>`).join('')}</div>`:'')+
    (x.one?`<p class="one-big">${esc(x.one)}</p>`:'')+
-   `<dl>${[['病歷號',p.chart],['主治',x.vs],['科別',x.dept],['住院日',x.adm]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`+edBox(p,P)+
+   `<dl>${[['病歷號',p.chart],['主治',x.vs],['科別',x.dept],['住院日',x.adm]].filter(x=>x[1]||x[0]==='主治').map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1]||'')}${x[0]==='主治'&&!(eB&&eB.id===p.id)?pen(p.id):''}</dd>`).join('')}</dl>`+edBox(p,P)+
    base.map(s=>s.b.map(block).join('')).join('')+noteBox(p.id)+`<div id="nl"></div><div id="ck"></div><div id="op"></div>`+
    (D.length?`<div class="hist"><label for="hday">查房鵝日期</label><select id="hday">${D.map((d,j)=>`<option value="${d}" ${d===(curDay||p.date)?'selected':''}>${md(d)}${d===p.date?'（最新）':''}</option>`).join('')}</select></div>`:'')+
    (curDay&&curDay!==p.date?`<div class="msg err">目前顯示 ${md(curDay)} 的查房鵝，不是最新內容。</div>`:'')+
@@ -585,8 +588,7 @@ function applyPlan(){if(plan.X.some(x=>x.c!=='k'))demoClear();const {o,X}=plan,o
     const newer=!old||!old.date||D>=old.date,nx={...(old||{r:uid()}),...(newer?{...row,date:D}:{}),out:0};
     if(newer&&old&&old.ed){const ed={},oe=edOf(old);delete nx.ed;for(const f in oe){const m=oe[f][0];if(same(f,m,row[f])){if(f==='bed'&&ward(m)&&!ward(row.bed)){nx.bed=m;ed.bed=[m,row.bed]}}else if(x.c==='h'||(x.g==='ask'&&same(f,oe[f][1],row[f]))){nx[f]=m;ed[f]=[m,row[f]||'']}}if(Object.keys(ed).length)nx.ed=ed}
     ops.push(['p:'+id,nx]);
-    // AI 判定 A2、A1：匯入這份清單時自動勾一次「危」。之後取消就維持取消，同一份清單再貼一次也不會重勾；手動選的等級不會自動勾
-    if(newer){const g0=get('gs:'+id);if(risk){ops.push(['gs:'+id,{...risk,at,stamp:o.stamp}]);if(/^A[12]$/.test(risk.v)&&!(g0&&g0.stamp===o.stamp))ops.push(['f:'+id+':D',{on:1,ep:ep(),ai:1}])}else if(g0)ops.push(['gs:'+id,null])}
+    if(newer){if(risk)ops.push(['gs:'+id,{...risk,at,stamp:o.stamp}]);else if(get('gs:'+id))ops.push(['gs:'+id,null])}
     const was=get('s:'+id+':'+D);ops.push(['s:'+id+':'+D,{row,stamp:o.stamp,s:s.length||!was?s:was.s}])});
   const e=get('epoch');if(mode==='m'&&ops.length&&(!e||D>e.id))ops.push(['epoch',{id:D,at:now()}]); // 主責：貼上新一天的清單，每日狀態歸零
   if(ops.length&&(!get('stamp')||o.stamp>=get('stamp')))ops.push(['stamp',o.stamp]);
@@ -666,6 +668,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if('cpall' in d){flush();copy(b,allOut().text,'沒有內容')}
   else if('shift' in d)twice(b,()=>{put([['epoch',{id:'k'+now(),at:now()}]]);drawList()});
   else if('anew' in d)newAdm();
+  else if('odx' in d)twice(b,()=>{put(oldD(pts()).map(p=>['f:'+p.id+':D',null]));drawList()});
   else if(d.acx)copy(b,admText(d.acx),'沒有內容').then(()=>gAsked(b));
   else if('gx' in d)twice(b,()=>{put(adms().map(x=>['a:'+x.id,null]));gAsk=false;drawList()});
   else if(d.adx)twice(b,()=>{put([['a:'+d.adx,null]]);drawList()});
