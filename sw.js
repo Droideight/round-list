@@ -1,5 +1,5 @@
 // 只快取程式本身，讓頁面離線可開；病人資料不經過這裡
-const V='20261230i',C='wardlist-'+V,F=['./','app.css','app.js','config.js','defs.js','demo.js','manifest.webmanifest','icon.png'];
+const V='20261230j',C='wardlist-'+V,F=['./','app.css','app.js','config.js','defs.js','demo.js','manifest.webmanifest','icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('wardlist-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
