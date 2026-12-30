@@ -294,3 +294,5 @@ nav{padding-left:0!important}
 @media(min-width:900px){.nx{display:grid;grid-template-columns:repeat(4,1fr)}.nx.n3{grid-template-columns:repeat(3,1fr)}.nx li{border-top:0;border-left:1px solid var(--line)}.nx li:first-child{border-left:0}}
 .im p{margin:0 0 8px;overflow-wrap:anywhere}.im .row{margin:0}
 #op .nh{margin:18px 0 8px;font-size:18px}#op .nx .sub{color:#555;margin:8px 0 0}
+#adm .an{margin:4px 0 0;overflow-wrap:anywhere}#adm .an .pen{margin-left:2px}#adm .nf{display:flex;gap:8px;align-items:center;margin:6px 0 0}#adm .nf input{flex:1 1 0;min-width:0}#adm .nf input,#adm .aq{font:inherit;min-height:44px;border:1px solid #808080;border-radius:0;padding:8px 10px;background:#fff}#adm .aq{width:100%;margin:0 0 10px}
+#adm .cf[data-u] select{flex:1 1 128px}#adm .cf[data-u]>button{flex:none}@media(min-width:900px){#adm .cf[data-u]>div{flex:1 1 0}#adm .cf[data-u] select{flex:0 0 190px}}

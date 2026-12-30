@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230z', API=self.WARD_API||'';
+const VER='20261231a', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -146,7 +146,7 @@ let last1=0;
 function state(){const b=$('st'),n=pend();b.className=fail?'bad':'';b.textContent=!auth||isG()?'':isLoc()?'只存本機':busy&&!fail?'同步中':fail?(n?`離線，${n} 項待傳`:'離線'):n?`${n} 項待傳`:last?'已同步':''}
 $('st').onclick=()=>{fail=false;rt=0;sync(true)};
 const newDay=()=>{if(auth&&$('ck')&&cur&&cur!=='_g'&&ckK!==ckKey())refresh()};
-setInterval(()=>{if(isG()&&!document.hidden&&gLoad())refresh();if(auth&&!isG()&&!document.hidden){idle();newDay();if(self.WARD_POLL||Date.now()-Math.max(last,t0)>(isLoc()?3e5:Date.now()-act<12e4?14e3:44e3))sync();if($('adm')&&!lvAsk&&!$('adm').querySelector('[data-arm],select:focus'))admin()}},self.WARD_POLL||15000);
+setInterval(()=>{if(isG()&&!document.hidden&&gLoad())refresh();if(auth&&!isG()&&!document.hidden){idle();newDay();if(self.WARD_POLL||Date.now()-Math.max(last,t0)>(isLoc()?3e5:Date.now()-act<12e4?14e3:44e3))sync();if($('adm')&&!lvAsk&&!nE&&!$('adm').querySelector('[data-arm],select:focus'))admin()}},self.WARD_POLL||15000);
 addEventListener('online',wake);addEventListener('pageshow',e=>{if(e.persisted)wake()});document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else wake()});
 addEventListener('beforeunload',e=>{flush();if(isG()?gKeep.s.some(x=>x[1].size):(pend()||LR.size)&&(!auth||!auth.trust))e.preventDefault()});addEventListener('pagehide',()=>flush());
 
@@ -160,7 +160,7 @@ async function lock(msg,drop,quiet){ // 清掉畫面與記憶體；尚未上傳�
   if(auth!==a)return;auth=null;try{sessionStorage.removeItem('t')}catch(e){}let kept=false,bad=false;if(a&&a.trust&&(isLoc(a)||LR.size)&&db&&drop!=='wipe')try{kept=await seal(a)}catch(e){bad=true;msg=(msg||'')+'資料無法加密保存，仍留在這台裝置，請用同一個帳號登入。'}
   if(kept)msg=(msg||'')+(a&&isLoc(a)?'':'紀錄清單的')+'資料已加密留在這台裝置，用同一個帳號登入就能打開。';if(!bad)await wipeDB(a&&a.t);
   if(kept)LR=new Map;if((drop&&!bad)||(kept&&isLoc(a)))blank();else SP.forEach(s=>{for(const k of [...E[s].keys()])if(!Q[s].has(k))E[s].delete(k);rev[s]=0});
-  last=0;last1=0;fail=false;tmpPw=null;q=$('q').value='';plan=sel=undo=imR=clr=null;for(const v of ['rows','shift','v-bed','v-adm','v-notes','v-rec','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');history.replaceState(null,'','#login');nameBar();route();const n=pend()+LR.size;$('lmsg').innerHTML=msg||n?`<div class="msg">${esc((msg||'')+(n?`還有 ${n} 項資料只暫時留在這個分頁：用同一個帳號登入就會回來，關閉分頁或改用其他帳號登入會消失。`:''))}</div>`:''}
+  last=0;last1=0;fail=false;tmpPw=nE=aD=null;aQ='';q=$('q').value='';plan=sel=undo=imR=clr=null;for(const v of ['rows','shift','v-bed','v-adm','v-notes','v-rec','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');history.replaceState(null,'','#login');nameBar();route();const n=pend()+LR.size;$('lmsg').innerHTML=msg||n?`<div class="msg">${esc((msg||'')+(n?`還有 ${n} 項資料只暫時留在這個分頁：用同一個帳號登入就會回來，關閉分頁或改用其他帳號登入會消失。`:''))}</div>`:''}
 async function doSyncQuiet(){const ops={};SP.forEach(s=>{if(Q[s].size)ops[s]=[...Q[s]].map(([k,u])=>({k,u,v:E[s].has(k)?E[s].get(k):null}))});const r=await call({op:'sync',t:auth.t,since:{...rev},ops});if(r.ok)SP.forEach(s=>Q[s].clear())}
 const why=r=>r.err==='pw'?`帳號或密碼錯誤，還可以試 ${r.left} 次。`:r.err==='locked'?`連續錯誤次數過多，${r.min>=60?Math.ceil(r.min/60)+' 小時':r.min+' 分鐘'}後才能再試。`:r.err==='weak6'?'密碼至少 6 個字。':r.err==='weak'?'密碼至少 8 個字，且不能和臨時密碼相同。':r.err==='wait'?'申請還在等管理者同意，同意後才能登入。':r.err==='who'?'請填姓名或單位，30 個字以內。':r.err==='many'?'目前申請的人太多，請一小時後再試。':r.err==='closed'?'目前暫停申請帳號。':r.err==='code'?'後端正在更新，請稍後再試。':r.err==='name'?'帳號需為 3 到 20 個英文字母或數字，可用 . _ -，第一個字不能是符號。':r.err==='taken'?'這個帳號已經有人使用。':r.err==='full'?'帳號數已達上限，無法再新增。':r.err==='off'?'這個帳號已停用。':r.err==='busy'?'後端忙碌中，請再試一次。':'後端發生錯誤，請稍後再試。';
 // 登入或註冊成功。換了帳號時，先清掉前一個帳號留在記憶體的內容，絕不能傳進新帳號
@@ -717,15 +717,19 @@ async function drawSet(){const me=auth.me||{};$('v-set').innerHTML=`<h2>設定</
     call({op:'logout',t:o.t}).catch(()=>{});try{sessionStorage.removeItem('t')}catch(x){}await enter(r,true)};
   if($('spf'))$('spf').onsubmit=addSp;if($('adm'))admin();drawOldRec()}
 // 管理者：帳號申請與帳號。申請內容只在這裡向後端要，不寫進裝置；臨時密碼只顯示這一次
-let tmpPw=null,lvAsk=null;
+// aD：最近一次的帳號資料；aQ：搜尋字；nE：正在修改說明的帳號。舊後端不回傳 note，這時不顯示說明
+let tmpPw=null,lvAsk=null,aD=null,aQ='',nE=null;
 $('v-set').onchange=e=>{const s=e.target,id=s.dataset&&s.dataset.lv;if(!id)return;const lv=+s.value;if(+s.dataset.was>=5&&lv<5){lvAsk={id,lv};admin()}else{lvAsk=null;admin({do:'level',id,lv})}};
 async function admin(o={}){let r;const me=auth;try{r=await call({op:'admin',t:auth.t,...o})}catch(e){r=null}if(auth!==me)return;const b=$('adm');if(!b)return;
   if(r&&r.err==='auth')return lock('這台裝置已登出，需重新登入。');if(r&&r.ok&&r.apps&&(auth.me.rq||0)!==r.apps.length){if(r.apps.length)auth.me.rq=r.apps.length;else delete auth.me.rq;nameBar()}
   if(!r||!r.ok){morph(b,`<div class="msg err">${r?esc(why(r)):'連不到後端，讀不到帳號資料。'}</div><div class="row"><button data-am2="">重試</button></div>`);return}
   if($('spf'))$('spd').hidden=!r.addSp;
-  if(o.do==='reset')tmpPw={id:o.id,pw:r.pw};else if(o.do)tmpPw=null;morph(b,`<h3>帳號申請　${r.apps.length} 件</h3>`+(r.apps.map((x,i)=>`<div class="cf ${i?'':'first'}"><div><b>${esc(x.who)}</b> <span class="sub">帳號 ${esc(x.name)}，${when(x.at)} 申請</span></div><button class="main" data-am2="okreq" data-id="${x.id}">同意</button><button class="danger" data-am2="noreq" data-id="${x.id}">拒絕</button></div>`).join('')||`<p class="sub">${r.open?'沒有等待中的申請。':'已暫停申請。'}</p>`)+
+  if(o.do==='reset')tmpPw={id:o.id,pw:r.pw};else if(o.do)tmpPw=null;aD=r;if(o.do==='note')nE=null;drawAcc()}
+function drawAcc(){const b=$('adm'),r=aD;if(!b||!r)return;const w=aQ.toLowerCase().split(/\s+/).filter(Boolean),L=r.list.filter(x=>{const t=[x.name,x.note,lvN(x.lv),x.off?'已停用':''].join(' ').toLowerCase();return w.every(y=>t.includes(y))});morph(b,`<h3>帳號申請　${r.apps.length} 件</h3>`+(r.apps.map((x,i)=>`<div class="cf ${i?'':'first'}"><div><b>${esc(x.who)}</b> <span class="sub">帳號 ${esc(x.name)}，${when(x.at)} 申請</span></div><button class="main" data-am2="okreq" data-id="${x.id}">同意</button><button class="danger" data-am2="noreq" data-id="${x.id}">拒絕</button></div>`).join('')||`<p class="sub">${r.open?'沒有等待中的申請。':'已暫停申請。'}</p>`)+
     `<div class="row">${r.apps.length>1?'<button class="danger" data-am2="noall">全部拒絕</button>':''}<button data-am2="${r.open?'close':'open'}">${r.open?'暫停申請':'恢復申請'}</button></div>`+
-    `<h3>其他帳號　${r.list.filter(x=>!x.sp).length} 個，上限 ${r.max} 個</h3>`+(r.list.map((x,i)=>`<div class="cf ${i?'':'first'}"><div><b>${esc(x.name)}</b> <span class="sub">${when(x.at)} ${x.sp?'建立，不佔名額':'加入'}${x.wait?`，降級後等待對方裝置取回資料（${x.wait.got}／${x.wait.dev} 台）`:''}${x.off?'，已停用':''}${x.must?'，等待換新密碼':''}${x.lock?`，密碼錯誤鎖定 ${x.lock} 分鐘`:''}</span>${tmpPw&&tmpPw.id===x.id?`<br>臨時密碼：<b class="tp">${esc(tmpPw.pw)}</b><br><span class="sub">離開這一頁後不再顯示。對方登入時會要求換新密碼。</span>`:''}${lvAsk&&lvAsk.id===x.id?`<br><span class="sub">改為${lvN(lvAsk.lv)}後不再同步。對方信任的裝置存好資料後，雲端那一份會刪除。</span><br><button class="danger" data-lvok>確定調整</button> <button data-lvno>取消</button>`:''}</div><select data-lv="${x.id}" data-was="${x.lv}" aria-label="${esc(x.name)} 等級">${[1,2,3,5,10].map(l=>`<option value="${l}" ${l===(lvAsk&&lvAsk.id===x.id?lvAsk.lv:x.lv)?'selected':''}>${lvN(l)}</option>`).join('')}</select><button data-am2="reset" data-id="${x.id}">重設密碼</button><button class="${x.off?'':'danger'}" data-am2="${x.off?'on':'off'}" data-id="${x.id}">${x.off?'恢復':'停用'}</button></div>`).join('')||'<p class="sub">還沒有其他帳號。</p>'))}
+    `<h3>其他帳號　${r.list.filter(x=>!x.sp).length} 個，上限 ${r.max} 個</h3>`+(r.list.length>8?`<input type="search" id="aq" class="aq" placeholder="搜尋帳號、說明或等級" aria-label="搜尋帳號" autocomplete="off">`:'')+(L.map((x,i)=>`<div class="cf ${i?'':'first'}" data-u><div><b>${esc(x.name)}</b> <span class="sub">${when(x.at)} ${x.sp?'建立，不佔名額':'加入'}${x.wait?`，降級後等待對方裝置取回資料（${x.wait.got}／${x.wait.dev} 台）`:''}${x.off?'，已停用':''}${x.must?'，等待換新密碼':''}${x.lock?`，密碼錯誤鎖定 ${x.lock} 分鐘`:''}</span>${x.note===undefined?'':nE&&nE.id===x.id?`<form class="nf" data-nf><input id="ant" maxlength="60" autocomplete="off" aria-label="${esc(x.name)} 的說明"><button class="main">儲存</button><button type="button" class="lk" data-nx>取消</button></form>`:`<p class="an">${x.note?esc(x.note):'<span class="sub">沒有說明</span>'}<button class="pen" data-ne="${esc(x.id)}" aria-label="修改 ${esc(x.name)} 的說明" title="修改說明">${PEN}</button></p>`}${tmpPw&&tmpPw.id===x.id?`<br>臨時密碼：<b class="tp">${esc(tmpPw.pw)}</b><br><span class="sub">離開這一頁後不再顯示。對方登入時會要求換新密碼。</span>`:''}${lvAsk&&lvAsk.id===x.id?`<br><span class="sub">改為${lvN(lvAsk.lv)}後不再同步。對方信任的裝置存好資料後，雲端那一份會刪除。</span><br><button class="danger" data-lvok>確定調整</button> <button data-lvno>取消</button>`:''}</div><select data-lv="${x.id}" data-was="${x.lv}" aria-label="${esc(x.name)} 等級">${[1,2,3,5,10].map(l=>`<option value="${l}" ${l===(lvAsk&&lvAsk.id===x.id?lvAsk.lv:x.lv)?'selected':''}>${lvN(l)}</option>`).join('')}</select><button data-am2="reset" data-id="${x.id}">重設密碼</button><button class="${x.off?'':'danger'}" data-am2="${x.off?'on':'off'}" data-id="${x.id}">${x.off?'恢復':'停用'}</button></div>`).join('')||(r.list.length?'<p class="sub">沒有符合的帳號。</p>':'<p class="sub">還沒有其他帳號。</p>')))}
+$('v-set').oninput=e=>{if(e.target.id==='aq'){aQ=e.target.value;drawAcc()}else if(e.target.id==='ant'&&nE)nE.t=e.target.value};
+$('v-set').addEventListener('submit',e=>{if(!('nf' in e.target.dataset)||!nE)return;e.preventDefault();admin({do:'note',id:nE.id,note:nE.t})});
 async function addSp(e){e.preventDefault();const f=$('spf'),me=auth;let r;try{r=await call({op:'admin',t:me.t,do:'add',name:$('sn').value,pw:$('sw').value})}catch(x){r=null}if(auth!==me||!f.isConnected)return;
   $('spm').innerHTML=r&&r.ok?'':`<div class="msg err">${r?esc(why(r)):'連不到後端，請再試一次。'}</div>`;if(r&&r.ok){f.reset();admin()}}
 async function logout(allDev,wipe){flush();const s=$('smsg');if(unsent())await sync();if(!auth)return;if(unsent()){s.innerHTML='<div class="msg err">還有內容沒有上傳，連上網路後才能登出。</div>';return}
@@ -799,6 +803,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');for(con
   else if(d.back){put([['p:'+d.back,{...get('p:'+d.back),out:0}]]);drawOut()}
   else if(d.kill)twice(b,()=>{kill(d.kill);drawOut()});
   else if('lvok' in d){const o={do:'level',...lvAsk};lvAsk=null;admin(o)}
+  else if('ne' in d){const x=aD&&aD.list.find(y=>y.id===d.ne);if(x){nE={id:x.id,t:x.note};drawAcc();$('ant').value=x.note;$('ant').focus()}}
+  else if('nx' in d){nE=null;drawAcc()}
   else if('lvno' in d){lvAsk=null;admin()}
   else if('am2' in d){const f=()=>admin(d.am2?{do:d.am2,id:d.id}:{});d.am2&&!['on','okreq','open'].includes(d.am2)?twice(b,f):f()}
   else if('demo' in d)demoLoad(b);else if('demox' in d)twice(b,()=>{demoClear();drawList()});
@@ -810,7 +816,7 @@ function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(
 function route(){flush();const [v,h]=here();document.body.dataset.v=v;document.body.className=mode==='d'?'duty':isG()?'guest':'';if(isG()&&h!=='set'&&!/^#adm-/.test(location.hash))history.replaceState(null,'','#admit');document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#3a8347';
   front();$('nav').hidden=$('mode').hidden=!auth||isG();nav();for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','notes','rec','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));if(!auth){at='';setup();return}
-  const nw=at!==mode+h;if(nw&&/^[md]adm-/.test(at)&&at[0]===mode){const k='a:'+at.slice(5),x=get(k);if(x&&x._&&x._.auto&&!aAny(x))put([[k,null]])}if(nw){for(const k of [...mS])if(k!=='ph')mSet(k,false);if(at)pos[at.slice(1)]=lastY;open=false;edP=false;eB=gO=rB=rM=null;rDone='';if(v!=='rec')rQ='';if(v!=='list')sel=undo=imR=null;if(v!=='notes'&&v!=='bed'&&v!=='adm')cur=null;if(v!=='set')tmpPw=lvAsk=null;if(v==='bed'||v==='notes')cat='常用'}
+  const nw=at!==mode+h;if(nw&&/^[md]adm-/.test(at)&&at[0]===mode){const k='a:'+at.slice(5),x=get(k);if(x&&x._&&x._.auto&&!aAny(x))put([[k,null]])}if(nw){for(const k of [...mS])if(k!=='ph')mSet(k,false);if(at)pos[at.slice(1)]=lastY;open=false;edP=false;eB=gO=rB=rM=null;rDone='';if(v!=='rec')rQ='';if(v!=='list')sel=undo=imR=null;if(v!=='notes'&&v!=='bed'&&v!=='adm')cur=null;if(v!=='set'){tmpPw=lvAsk=nE=aD=null;aQ=''}if(v==='bed'||v==='notes')cat='常用'}
   document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||((v==='bed'||v==='adm')&&a.hash==='#list');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   draw(v,h);if(nw){at=mode+h;scrollTo(0,v==='list'?pos.list||0:v==='bed'?document.querySelector('header').offsetHeight+13:0);
     if(v==='bed'&&terms().length){const m=$('v-bed').querySelector('mark');if(m)m.scrollIntoView({block:'center'})}}}
