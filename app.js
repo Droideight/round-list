@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230y', API=self.WARD_API||'';
+const VER='20261230z', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -501,7 +501,7 @@ function drawOpAll(b){const {I}=allOut(),c=f=>I.filter(f).length,on=I.filter(i=>
   const sm=[oN&&c(i=>i.n)?`筆記 ${c(i=>i.n)} 床`:'',oX&&c(i=>i.x)?`查房勾選 ${c(i=>i.x)} 床`:'',gV&&c(i=>i.v)?`主治交代 ${c(i=>i.v)} 床`:''];
   morph(b,`<button class="main wide" data-cpall ${on.length?'':'disabled'}>複製全部病人${on.length?`（${on.length} 床）`:''}</button>`+opt(sm,`<div class="chips">${t('n',oN,'筆記',c(i=>i.n))}${t('x',oX,'查房勾選',c(i=>i.x))}${t('v',gV,'主治交代',c(i=>i.v))}</div><div class="row"><div class="seg"><button data-or="t" aria-pressed="${oR==='t'}">${mode==='d'?'本班':'今日'}</button><button data-or="a" aria-pressed="${oR==='a'}">全部筆記</button></div></div>`)+
     (dr.length?`<p class="sub">尚未存檔，框裡的內容不會輸出：${nm(dr)}</p>`:'')+(no.length?`<p class="no">沒有內容，不會輸出（${no.length} 床）：${nm(no)}</p>`:I.length?'<p class="no">每一床都有內容。</p>':'<p class="no">目前沒有病人。</p>')+
-    (on.length?sec('gpv',`預覽　${on.length} 床`,on.map(i=>`<div class="n"><a href="#bed-${esc(i.p.r)}"><b>${esc(i.p.bed)} ${esc(i.p.name)}</b></a>${oX&&i.x?`<span class="tagn">勾選 ${i.x.n} 題</span>`:''}${notes(i.p.id).filter(n=>(oR==='a'||n.at>=since())&&(n.kind==='vs'?gV:oN)).reverse().map(n=>`<p>${n.kind==='vs'?'〔主治〕':''}<span class="sub">${when(n.at)}</span>\n${esc(n.t)}</p>`).join('')}</div>`).join('')):''))}
+    (on.length?sec('gpv',`預覽　${on.length} 床`,on.map(i=>`<div class="n"><a href="#bed-${esc(i.p.r)}"><b>${esc(i.p.bed)} ${esc(i.p.name)}</b></a>${oX&&i.x?`<span class="tagn">勾選 ${i.x.n} 題</span>`:''}${notes(i.p.id).filter(n=>(oR==='a'||n.at>=since())&&(n.kind==='vs'?gV:oN)).reverse().map(n=>`<p>${n.kind==='vs'?'〔主治〕':''}<span class="sub">${when(n.at)}</span>\n${esc(n.t)}</p>`).join('')}</div>`).join('')):'')+(on.length?kitBatch():''))}
 const opt=(L,h)=>`<div class="opw${mS.has('op')?' on':''}" data-m="op"><div class="ops"><span>${oR==='a'?'全部筆記':mode==='d'?'本班':'今日'}：${L.filter(Boolean).join('、')||'沒有內容'}</span><button class="lk" data-mn="op" aria-expanded="${mS.has('op')}">調整</button></div><div class="ml">${h}</div></div>`;
 function drawOp(){const b=$('op');if(!b)return;if(cur==='_g')return drawOpAll(b);const L=notes(cur).filter(n=>oR==='a'||n.at>=since()),v=L.filter(n=>n.kind==='vs').length,n=L.length-v,x=outX(ckK),t=(k,on,l,c)=>`<button data-ok="${k}" aria-pressed="${on&&!!c}" ${c?'':'disabled'}>${l}${c?' '+c:''}</button>`;
   morph(b,`<h3>輸出</h3><button class="main wide" data-cp ${(oN&&n)||(oX&&x)||(oV&&v)?'':'disabled'}>複製</button>`+opt([oN&&n?`筆記 ${n}`:'',oX&&x?`查房勾選 ${x.n}`:'',oV&&v?`主治交代 ${v}`:''],`<div class="chips">${t('n',oN,'筆記',n)}${t('x',oX,'查房勾選',x?x.n:0)}${t('v',oV,'主治交代',v)}</div><div class="row"><div class="seg"><button data-or="t" aria-pressed="${oR==='t'}">${mode==='d'?'本班':'今日'}</button><button data-or="a" aria-pressed="${oR==='a'}">全部筆記</button></div></div>`)+'<p class="sub" id="odr"></p>');odr(cur)}
@@ -567,11 +567,14 @@ function drawAdm(id){const v0=$('v-adm');if(!(get('a:'+id)||{})._){location.hash
   if(B>=0){const e=v0.querySelectorAll('button,summary')[B];if(e)e.focus({preventScroll:true})}drawAo()}
 // 「下一步」：連結、書籤全文與步驟在 kit.json，正本與產生方式見 整合_手機版與機器鵝/接病人下一步/
 let kit=null,kitB=false;
-function kitLoad(){if(kit||kitB)return;kitB=true;fetch('kit.json').then(r=>r.json()).then(o=>{kit=o;if(here()[0]==='adm'&&$('ao'))drawAo()}).catch(()=>{}).finally(()=>setTimeout(()=>kitB=false,5000))}
+function kitLoad(){if(kit||kitB)return;kitB=true;fetch('kit.json').then(r=>r.json()).then(o=>{kit=o;if(here()[0]==='adm'&&$('ao'))drawAo();else if(cur==='_g'&&$('op'))drawOp()}).catch(()=>{}).finally(()=>setTimeout(()=>kitB=false,5000))}
 // 文字裡的 [按鈕名稱] 會標成底色，表示平台或書籤上的按鈕。kit.json 還沒讀到時只顯示複製按鈕
-function kitBox(cp){kitLoad();const o=kit;if(!o)return `<div class="row">${cp}</div>`;const kk=t=>esc(t).replace(/\[([^\]]+)\]/g,'<b class="kk">$1</b>'),P=x=>(x.p?`<p>${kk(x.p)}</p>`:''),N=t=>t?`<p class="sub">${esc(t)}</p>`:'';
-  return `<h3 class="nh">${esc(o.title)}</h3><ol class="nx">${o.steps.map((x,i)=>`<li><b class="nt"><i>${i+1}</i>${esc(x.t)}</b>${x.w?`<p class="nw">${esc(x.w)}</p>`:''}${x.a==='copy'?cp:x.a==='url'&&o.url?`<a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">打開 Admission 機器鵝</a>`:''}${P(x)}${N(isG()&&x.g||x.n)}</li>`).join('')}</ol>`+
-   sec('ain',esc(o.install.t),`<button data-kb>複製書籤 ${esc(o.bookmarkVer)}</button>${P(o.install)}${N(o.install.n)}`)}
+const kitP=x=>x.p?`<p>${esc(x.p).replace(/\[([^\]]+)\]/g,'<b class="kk">$1</b>')}</p>`:'',kitN=t=>t?`<p class="sub">${esc(t)}</p>`:'',kitA=(u,t)=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener noreferrer">打開 ${esc(t)} 機器鵝</a>`;
+const kitSteps=(o,btn)=>`<h3 class="nh">${esc(o.title)}</h3><ol class="nx n${o.steps.length}">${o.steps.map((x,i)=>`<li><b class="nt"><i>${i+1}</i>${esc(x.t)}</b>${x.w?`<p class="nw">${esc(x.w)}</p>`:''}${btn(x.a)}${kitP(x)}${kitN(isG()&&x.g||x.n)}</li>`).join('')}</ol>`;
+function kitBox(cp){kitLoad();const o=kit;if(!o)return `<div class="row">${cp}</div>`;
+  return kitSteps(o,a=>a==='copy'?cp:a==='url'&&o.url?kitA(o.url,'Admission'):'')+sec('ain',esc(o.install.t),`<button data-kb>複製書籤 ${esc(o.bookmarkVer)}</button>${kitP(o.install)}${kitN(o.install.n)}`)}
+// 筆記頁匯出後的步驟；連結結尾的 #mg=batch 讓書籤先開批次產生（規格：共用格式_MGW1.md）
+function kitBatch(){kitLoad();const o=kit&&kit.batch;return o?kitSteps(o,a=>a==='links'?`<div class="row">${o.links.map(l=>kitA(l[1],l[0])).join('')}</div>`:''):''}
 function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')+kitBox(`<button class="main" data-acp ${t?'':'disabled'}>複製${n?`（${n} 題）`:''}</button>`)+askReg())}
 function aHead(){const v=aV();$('v-adm').querySelectorAll('details[data-o^=a]').forEach(d=>{const [i,g]=d.dataset.o.slice(1).split(/\.(.*)/),n=(ADM.S[i]||{}).s,s=aSecs(v).find(x=>x.s===n);if(!s)return;const G=g&&s.G.find(x=>x.g===g);if(g&&!G)return;d.firstElementChild.textContent=G?aTi(g,G.q.filter(q=>aText(q,v[aKey(s,G,q)])).length):aTi(s.s,aN(s,v))})}
 function aTap(k,o){flushA();const v=aV(),[s,q]=(()=>{for(const s of aSecs(v))for(const [kk,q] of aItems(s,v))if(kk===k)return [s,q];return []})();if(!q)return;
