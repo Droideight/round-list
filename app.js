@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230q', API=self.WARD_API||'';
+const VER='20261230r', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -221,15 +221,24 @@ function snap(p,d){const D=d||p.date,v=get('s:'+p.id+':'+D);if(!v)return {s:[]};
 const days=id=>[...E[mode].keys()].filter(k=>k.startsWith('s:'+id+':')).map(k=>k.split(':')[2]).sort().reverse();
 const notes=id=>[...E[mode]].filter(([k])=>k.startsWith('n:'+id+':')).map(([k,v])=>({k,...v})).sort((a,b)=>b.at-a.at);
 // ---------- 危險分級 ----------
+// 清單沒有 AI 分級時，由清單上的生命徵象和年齡算出建議（risk.js）。每次讀取時計算，不另外儲存；時間以清單產生的時間為準，血壓取 48 小時內，其餘 24 小時內
+const ageY=t=>{const m=String(t||'').replace(/個月|月/g,'M').replace(/歲/g,'Y').replace(/天/g,'D'),f=u=>(new RegExp('(\\d+)\\s*'+u).exec(m)||[])[1],y=f('Y'),o=f('M'),d=f('D');return y||o||d?(+y||0)+(+o||0)/12+(+d||0)/365:null};
+const tMs=t=>{const m=/(\d{4})\D(\d{1,2})\D(\d{1,2})(?:\D+(\d{1,2}):?(\d{2}))?/.exec(t||'');return m?new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)).getTime():0};
+function vitals(S,ref){const o={},Y=new Date(ref).getFullYear(),set=(k,v,t)=>{if(v!=null&&!isNaN(v)&&t&&t<=ref+36e5&&t>ref-(k==='SBP'?2:1)*864e5&&(!o[k]||t>o[k].t))o[k]={v,t}};
+  for(const x of S)for(const b of x.b)for(const l of blockText(b).flatMap(t=>t.split('\n'))){const m=/^\s*(PR|HR|RR|BP|SPO2|BT)\s*[:：]\s*(.+)$/i.exec(l);if(!m)continue;const k=m[1].toUpperCase();
+    if(k==='BT'){for(const q of m[2].matchAll(/(\d+(?:\.\d+)?)\s*(?:°?C|℃)?\s*[(（]([^)）]+)[)）]/g)){const s=/^(\d{1,2})\/(\d{1,2})\s+(\d{2}):?(\d{2})$/.exec(q[2].trim());let t=s?new Date(Y,s[1]-1,+s[2],+s[3],+s[4]).getTime():tMs(q[2]);if(s&&t>ref+2*864e5)t=new Date(Y-1,s[1]-1,+s[2],+s[3],+s[4]).getTime();if(+q[1]>=30&&+q[1]<=45)set('BT',+q[1],t)}continue}
+    set({PR:'HR',HR:'HR',RR:'RR',BP:'SBP',SPO2:'SpO2'}[k],parseFloat(m[2]),tMs((/[(（]([^()（）]*\d{4}\D\d[^()（）]*)[)）]/.exec(m[2])||[])[1]))}
+  return Object.fromEntries(Object.entries(o).map(([k,x])=>[k,x.v]))}
+const vC=new WeakMap;function vG(id){const p=get('p:'+id),v=p&&get('s:'+id+':'+p.date);if(!v||!self.WARD_RISK)return null;const c=vC.get(v);if(c&&c.age===p.age)return c.x;const ref=tMs(v.stamp),q=ref?WARD_RISK(vitals(v.s,ref),ageY(p.age)):{lv:'-',why:'清單沒有時間'},x={v:q.lv,why:q.why,at:ref||tMs(p.date),vs:1};vC.set(v,{age:p.age,x});return x}
 // 手動等級存在 g:病人 { v, at }，匯入清單不會動到。AI 建議另存 gs:病人 { v, why, at, stamp }，每次匯入更新。
 // 顯示時手動的優先；沒有手動才用 AI 的；兩者都沒有就顯示 -
-const GR=[['A1','非常不穩定，隨時可能死亡'],['A2','介於 B 與 A1 之間'],['B','有警訊，有可能惡化'],['C','穩定'],['-','無法判斷']],gN=v=>GR.some(x=>x[0]===v)?v:'-',gOf=id=>gN((get('g:'+id)||get('gs:'+id)||{}).v),gI=id=>GR.findIndex(x=>x[0]===gOf(id)),gCl=v=>v==='-'?'N':v;
+const GR=[['A1','非常不穩定，隨時可能死亡'],['A2','介於 B 與 A1 之間'],['B','有警訊，有可能惡化'],['C','穩定'],['-','無法判斷']],gN=v=>GR.some(x=>x[0]===v)?v:'-',sG=id=>get('gs:'+id)||vG(id),gOf=id=>gN((get('g:'+id)||sG(id)||{}).v),gI=id=>GR.findIndex(x=>x[0]===gOf(id)),gCl=v=>v==='-'?'N':v;
 const mS=new Set;try{if(localStorage.getItem('phop')==='1')mS.add('ph')}catch(e){}
 const mn=(k,l,h,c='')=>`<div class="mn ${c}${mS.has(k)?' on':''}" data-m="${esc(k)}"><button data-mn="${esc(k)}" aria-expanded="${mS.has(k)}">${l}</button><div class="ml">${h}</div></div>`;
 function mSet(k,on){on?mS.add(k):mS.delete(k);document.querySelectorAll('[data-m]').forEach(x=>{if(x.dataset.m===k){x.classList.toggle('on',on);x.querySelector('[data-mn]').setAttribute('aria-expanded',on)}});if(k==='ph')try{localStorage.setItem('phop',on?'1':'0')}catch(e){}}
 let gO=null,fG='',gS=false;try{gS=localStorage.getItem('gsort')==='1'}catch(e){}
-const grBtn=id=>{const m=get('g:'+id),g=m||get('gs:'+id),v=gOf(id),old=g&&v!=='-'&&day(g.at)!==day(now()),tx=[g&&!m?'AI':'',old?md(day(g.at)):''].filter(Boolean).join(' ');return `<button class="gr g${gCl(v)}" data-gt="${esc(id)}" aria-expanded="${gO===id}" aria-label="危險分級 ${v}${tx?'，'+tx:''}"><b>${v}</b>${tx?`<small>${tx}</small>`:''}</button>`};
-const grPick=id=>{if(gO!==id)return'';const g=get('g:'+id),s=get('gs:'+id),v=g?gOf(id):'';return `<div class="gp">${GR.map(x=>`<button class="g${gCl(x[0])}" data-gv="${x[0]}" data-p="${esc(id)}" aria-pressed="${x[0]===v}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}${g?`<p class="sub">${when(g.at)} 設定</p>`:''}${s?`<p class="sub">AI 建議 <b class="n">${esc(gN(s.v))}</b>${s.why?'：'+esc(s.why):''}</p>${g?`<button class="ga" data-ga="${esc(id)}">改用 AI 建議</button>`:''}`:''}</div>`};
+const grBtn=id=>{const m=get('g:'+id),g=m||sG(id),v=gOf(id),old=g&&!g.vs&&v!=='-'&&day(g.at)!==day(now()),tx=[g&&!m&&!(g.vs&&v==='-')?(g.vs?'徵象':'AI'):'',old?md(day(g.at)):''].filter(Boolean).join(' ');return `<button class="gr g${gCl(v)}" data-gt="${esc(id)}" aria-expanded="${gO===id}" aria-label="危險分級 ${v}${tx?'，'+tx.replace('徵象','依生命徵象'):''}"><b>${v}</b>${tx?`<small>${tx}</small>`:''}</button>`};
+const grPick=id=>{if(gO!==id)return'';const g=get('g:'+id),s=sG(id),v=g?gOf(id):'';return `<div class="gp">${GR.map(x=>`<button class="g${gCl(x[0])}" data-gv="${x[0]}" data-p="${esc(id)}" aria-pressed="${x[0]===v}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}${g?`<p class="sub">${when(g.at)} 設定</p>`:''}${s?`<p class="sub">${s.vs?md(day(s.at))+' 依生命徵象':'AI 建議'} <b class="n">${esc(gN(s.v))}</b>${s.why?'：'+esc(s.why):''}${s.vs&&s.v!=='-'?'，未計意識與用氧':''}</p>${g?`<button class="ga" data-ga="${esc(id)}">改用 AI 建議</button>`:''}`:''}</div>`};
 const flags=(id,bar)=>`<div class="flags${bar?' bar7':''}">${bar?grBtn(id):''}${FL.map(f=>`<button data-f="${f[0]}" data-p="${esc(id)}" aria-pressed="${isOn(id,f[0])}" aria-label="${f[2]}">${f[1]}</button>`).join('')}${bar?grPick(id):''}</div>`;
 const since=()=>mode==='d'&&get('epoch')?get('epoch').at:new Date(new Date(now()).setHours(0,0,0,0)).getTime();
 
