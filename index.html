@@ -6,13 +6,13 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no,date=no,address=no">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="病患清單"><meta name="theme-color" content="#1f3a60">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="病患清單"><meta name="theme-color" content="#00594f">
 <link rel="stylesheet" href="app.css">
 </head><body>
 <div class="wrap">
 <header><div class="hd"><h1>病患清單 <span>Ward Round List</span></h1>
 <div class="rt"><small id="upd" title="清單產生時間"></small><div class="mode" id="mode" hidden><button data-mode="m">主責</button><button data-mode="d">值班</button></div></div></div>
-<nav id="nav" hidden><a href="#list">清單</a><a href="#import">匯入</a><a href="#notes">筆記</a><a href="#out">已移出</a><a href="#set">設定</a><button id="st" title="立即同步"></button></nav></header>
+<nav id="nav" hidden><a href="#list">清單</a><a href="#notes">筆記</a><a href="#import">匯入</a><div class="mn pop" data-m="nav"><button data-mn="nav" aria-expanded="false">更多</button><div class="ml"><a href="#out">已移出</a><a href="#set">設定</a></div></div><button id="st" title="立即同步"></button></nav></header>
 <main>
 <div id="warn"></div><div id="nameb"></div><div id="locb"></div>
 <div id="home" hidden>
@@ -41,8 +41,8 @@
   <p class="alt"><a class="lk" href="#login">回登入</a></p>
 </form>
 <div id="v-list" hidden>
-  <div class="sticky"><input type="search" id="q" placeholder="床號、姓名、診斷、藥名、檢驗" aria-label="搜尋" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-  <div class="filters"><select id="f-ward" aria-label="病房"></select><select id="f-vs" aria-label="主治"></select><select id="f-st" aria-label="狀態"></select></div></div>
+  <div class="sticky fl" data-m="fl"><input type="search" id="q" placeholder="床號、姓名、診斷、藥名、檢驗" aria-label="搜尋" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <button id="fbtn" data-mn="fl" aria-expanded="false">篩選</button><div class="filters ml"><select id="f-ward" aria-label="病房"></select><select id="f-vs" aria-label="主治"></select><select id="f-st" aria-label="狀態"></select></div></div>
   <div id="shift"></div><div id="rows"></div>
 </div>
 <div id="v-bed" hidden></div><div id="v-adm" hidden></div><div id="v-notes" hidden></div><div id="v-out" hidden></div><div id="v-set" hidden></div>
