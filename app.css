@@ -144,7 +144,7 @@ nav a{padding:0 11px}
 #ck details details{margin:8px 0}#ck details details>.in{padding:0 10px 8px}
 #op{border:1px solid #8aa0b8;background:#f4f7fb;padding:10px 12px;margin:12px 0}#op h3{margin:0 0 6px;font:bold 16px/1.4 var(--f-display);color:var(--navy)}#op .row{margin:0}#op .main{flex:1}#op .sub{margin:6px 0 0;color:var(--bad)}#op .sub:empty{display:none}
 .ci{border-top:1px solid var(--line);padding:8px 0}.in>.ci:first-child{border-top:0}
-.ch{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-bottom:6px}.ch b{flex:1;white-space:nowrap}
+.ch{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 8px;align-items:center;margin-bottom:6px}.ch b{flex:1 0 auto;max-width:100%}
 #ck small{font-size:13px;font-weight:normal;color:var(--muted)}
 #ck .chips{margin-bottom:6px}#ck .chips button,#op .chips button{padding:4px 10px;background:#fff}
 #ck .chips button[aria-pressed=true],#op .chips button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:bold}#ck .chips button[aria-pressed=true] small{color:#dfe6ee}
