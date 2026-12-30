@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230n', API=self.WARD_API||'';
+const VER='20261230o', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -222,7 +222,6 @@ let gO=null,fG='',gS=false;try{gS=localStorage.getItem('gsort')==='1'}catch(e){}
 const grBtn=id=>{const m=get('g:'+id),g=m||get('gs:'+id),v=gOf(id),old=g&&v!=='-'&&day(g.at)!==day(now()),tx=[g&&!m?'AI':'',old?md(day(g.at)):''].filter(Boolean).join(' ');return `<button class="gr g${gCl(v)}" data-gt="${esc(id)}" aria-expanded="${gO===id}" aria-label="危險分級 ${v}${tx?'，'+tx:''}"><b>${v}</b>${tx?`<small>${tx}</small>`:''}</button>`};
 const grPick=id=>{if(gO!==id)return'';const g=get('g:'+id),s=get('gs:'+id),v=g?gOf(id):'';return `<div class="gp">${GR.map(x=>`<button class="g${gCl(x[0])}" data-gv="${x[0]}" data-p="${esc(id)}" aria-pressed="${x[0]===v}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}${g?`<p class="sub">${when(g.at)} 設定</p>`:''}${s?`<p class="sub">AI 建議 <b class="n">${esc(gN(s.v))}</b>${s.why?'：'+esc(s.why):''}</p>${g?`<button class="ga" data-ga="${esc(id)}">改用 AI 建議</button>`:''}`:''}</div>`};
 const flags=(id,bar)=>`<div class="flags${bar?' bar7':''}">${bar?grBtn(id):''}${FL.map(f=>`<button data-f="${f[0]}" data-p="${esc(id)}" aria-pressed="${isOn(id,f[0])}" aria-label="${f[2]}">${f[1]}</button>`).join('')}${bar?grPick(id):''}</div>`;
-const flagTags=id=>FL.map(f=>`<span class="ft" data-t="${esc(id)}:${f[0]}" ${isOn(id,f[0])?'':'hidden'}>${f[1]}</span>`).join('');
 const since=()=>mode==='d'&&get('epoch')?get('epoch').at:new Date(new Date(now()).setHours(0,0,0,0)).getTime();
 
 // ---------- 搜尋 ----------
@@ -254,10 +253,10 @@ function drawList(){if(isG())return drawGuest();const P=pts(),wards=[...new Set(
     const n=notes(p.id).length,dr=unsaved(p.id);
     const ckn=outX(ckKey(p.id));
     const info=`<span class="i1"><span class="no">${hl(p.bed,T)}</span><span class="nm">${hl(p.name,T)}</span><span class="sub">${hl(p.age,T)}</span></span>`+
-      `<span class="one">${hl(p.one,T)}</span><span class="i3"><span class="sub">${hl([p.vs,p.adm].filter(Boolean).join('　'),T)}</span>`+flagTags(p.id)+
+      `<span class="one">${hl(p.one,T)}</span><span class="i3"><span class="sub">${hl([p.vs,p.adm].filter(Boolean).join('　'),T)}</span>`+
       (p.demo?'<span class="tagn">模擬</span>':'')+(n?`<span class="tagn">筆記 ${n}</span>`:'')+(dr?'<span class="tagn">尚未存檔</span>':'')+(ckn?`<span class="tagn">勾選 ${ckn.n}</span>`:'')+(p.date&&p.date<top?`<span class="tagn">${md(p.date)} 的資料</span>`:'')+'</span>'+
       hits.map(x=>`<span class="hit"><b>${esc(x[0])}</b>　${hl(snip(x[1],T),T)}</span>`).join('');
-    h+=sel?`<div class="bed"><label class="pk"><input type="checkbox" data-sel="${esc(p.id)}" ${sel.has(p.id)?'checked':''}><span>${info}</span></label><b class="gr g${gCl(gOf(p.id))}">${gOf(p.id)}</b></div>`:`<div class="bed"><a href="#bed-${esc(p.r)}">${info}</a>${grBtn(p.id)}${mn('f:'+p.id,'標記',flags(p.id),'fw')}${gO===p.id?`<div class="flags gpw">${grPick(p.id)}</div>`:''}</div>`});
+    h+=sel?`<div class="bed"><label class="pk"><input type="checkbox" data-sel="${esc(p.id)}" ${sel.has(p.id)?'checked':''}><span>${info}</span></label><b class="gr g${gCl(gOf(p.id))}">${gOf(p.id)}</b></div>`:`<div class="bed"><a href="#bed-${esc(p.r)}">${info}</a>${grBtn(p.id)}<div class="fw">${flags(p.id)}</div>${gO===p.id?`<div class="flags gpw">${grPick(p.id)}</div>`:''}</div>`});
   const fn=[fW,fV,fS].filter(Boolean).length;$('fbtn').textContent=fn?`篩選 ${fn}`:'篩選';$('fbtn').classList.toggle('act',!!fn);
   if(!P.length)sel=null;
   const AL=sel||T.length||fW||fV||fS||fG?[]:adms();
@@ -425,11 +424,12 @@ function ckItem(d,x){const k=d.k,it=x.pe[k]||{},ft=(ph='補充文字')=>inp(k,'f
 const ckDay=k=>{const d=k.split(':')[2];return d[0]==='k'?when(+d.slice(1)):md(d)};
 const prevX=()=>{const p='x:'+cur+':';return [...E[mode].keys()].filter(k=>k.startsWith(p)&&k<ckK&&outX(k)).sort().pop()};
 const ckT=r=>'查房勾選'+(r?`　已填 ${r.n} 題`:'');
+const tubT=t=>{const L=[...(t.m||[]),(t.o||'').trim()].filter(Boolean);return 'Tubes 管路'+(L.length?'　'+esc(L.join('、')):'')+(t.c==='絕對'?`　${L.length?'':'無　'}絕對`:'')}; // 收起來也看得到勾了什麼
 function drawCk(){const b=$('ck');if(!b)return;const x=getX(),r=outX(),pv=prevX(),tb=x.tubes,n=s=>{const c=DEF.pe.filter(d=>!!d.S===s&&r&&r.o.pe&&r.o.pe[d.k]).length;return c?`　已填 ${c} 題`:''},a=b.contains(document.activeElement)?[...b.querySelectorAll('button,summary')].indexOf(document.activeElement):-1;
   b.innerHTML=sec('ck',ckT(r),`${pv?`<div class="row"><button data-cf="cp">沿用上次（${ckDay(pv)}）</button></div>`:''}`+
     sec('med','PE 內科區'+n(false),DEF.pe.filter(d=>!d.S).map(d=>ckItem(d,x)).join(''))+sec('sur','PE 外科區'+n(true),DEF.pe.filter(d=>d.S).map(d=>ckItem(d,x)).join(''))+
-    `<div class="ci"><div class="ch"><b>Tubes <small>管路</small></b>${conf('tubes',tb.c)}</div><div class="chips">${DEF.tubes.map(t=>chip('tubes','m',t,(tb.m||[]).includes(t),t)).join('')}</div>${inp('tubes','o',tb.o||'','其他管路','w')}</div>
-    <div class="chips">${chip('','diet','',x.diet,'顯示 Diet')}${chip('','io','',x.io,'顯示 I/O')}</div>${r?'<div class="row"><button class="danger" data-cf="clr">全部清除</button></div>':''}`)+
+    sec('tub',tubT(tb),`<div class="ci"><div class="ch"><b>管路</b>${conf('tubes',tb.c)}</div><div class="chips">${DEF.tubes.map(t=>chip('tubes','m',t,(tb.m||[]).includes(t),t)).join('')}</div>${inp('tubes','o',tb.o||'','其他管路','w')}</div>`)+
+    `<div class="chips">${chip('','diet','',x.diet,'顯示 Diet')}${chip('','io','',x.io,'顯示 I/O')}</div>${r?'<div class="row"><button class="danger" data-cf="clr">全部清除</button></div>':''}`)+
     `<datalist id="tubl">${['Hemovac','Mini-Homovac','J-P drain','Chest tube','pig-tail','PCN','Rubber drain(R-D)','T-tube','EVD','lumbar drain','VAC'].map(t=>`<option value="${t}">`).join('')}</datalist>`;
   if(a>=0){const e=b.querySelectorAll('button,summary')[a];if(e)e.focus({preventScroll:true})}}
 // 手動改過的欄位不再算是帶入或沿用
@@ -462,7 +462,7 @@ function autoX(w){const r=DEF.map[w]||MAPX[w];if(!r||!$('ck'))return;flushC();se
 function wireCk(){ckK=ckKey();const b=$('ck');
   b.onclick=e=>{const t=e.target.closest('[data-cf],[data-sup]');if(!t)return;if('sup' in t.dataset){const c=t.closest('.ci');c.classList.add('sf');c.querySelector('[data-x=f]').focus()}else ckClick(t)};
   b.oninput=e=>{const {k,x}=e.target.dataset;if(!x)return;cP.set(k+'|'+x,[k,x,e.target.value]);clearTimeout(cT);cT=setTimeout(()=>{flushC();drawOp()},600)};
-  b.onchange=e=>{if(!e.target.dataset.x)return;flushC();const s=e.target.closest('.ci');b.querySelector('[data-o=ck]>summary').textContent=ckT(outX());if(s&&e.target.dataset.k!=='tubes')s.classList.toggle('em',!has({...getX().pe[e.target.dataset.k],c:0}));const g=s&&s.querySelector('.tg');if(g&&!getX().au[e.target.dataset.k])g.remove();if(/^md\.\d+\.n$/.test(e.target.dataset.x)){const m=e.target.closest('.dr').querySelector('.need');if(m)m.hidden=!!e.target.value.trim()}drawOp()};
+  b.onchange=e=>{if(!e.target.dataset.x)return;flushC();const s=e.target.closest('.ci');b.querySelector('[data-o=ck]>summary').textContent=ckT(outX());if(e.target.dataset.k==='tubes')b.querySelector('[data-o=tub]>summary').innerHTML=tubT(getX().tubes);if(s&&e.target.dataset.k!=='tubes')s.classList.toggle('em',!has({...getX().pe[e.target.dataset.k],c:0}));const g=s&&s.querySelector('.tg');if(g&&!getX().au[e.target.dataset.k])g.remove();if(/^md\.\d+\.n$/.test(e.target.dataset.x)){const m=e.target.closest('.dr').querySelector('.need');if(m)m.hidden=!!e.target.value.trim()}drawOp()};
   drawCk();drawOp()}
 
 // ---------- 輸出：只有筆記時為純文字；含查房勾選時為 MGW1，貼到機器鵝書籤 ----------
@@ -660,11 +660,11 @@ $('q').oninput=e=>{q=e.target.value.trim();drawList()};
 $('f-ward').onchange=e=>{fW=e.target.value;drawList()};$('f-vs').onchange=e=>{fV=e.target.value;drawList()};$('f-st').onchange=e=>{fS=e.target.value;drawList()};
 document.addEventListener('click',e=>{const b=e.target.closest('button');for(const k of [...mS])if(k==='lm'||k==='nav'){const x=e.target.closest('[data-m]');if(!x||x.dataset.m!==k)mSet(k,false)}
   if(!b||!auth)return;const d=b.dataset;
-  if(d.mn){const on=!mS.has(d.mn);if(on&&/^f:/.test(d.mn))for(const k of [...mS])if(/^f:/.test(k))mSet(k,false);mSet(d.mn,on);return}
+  if(d.mn){const on=!mS.has(d.mn);mSet(d.mn,on);return}
   if(d.gt||d.gv||d.ga){const id=d.gt||d.ga||d.p,was=gO;if(d.ga){put([['g:'+id,null]]);gO=null}else if(d.gv){put([['g:'+id,{v:d.gv,at:now()}]]);gO=null}else gO=was===id?null:id;if(here()[0]==='bed')$('bf').innerHTML=flags(cur,1);else{const y=scrollY;drawList();scrollTo(0,y)}}
   else if(d.gf){fG=fG===d.gf?'':d.gf;gO=null;drawList()}
   else if('gs' in d){gS=!gS;gO=null;try{localStorage.setItem('gsort',gS?'1':'0')}catch(x){}drawList()}
-  else if(d.f){const on=!isOn(d.p,d.f);put([['f:'+d.p+':'+d.f,on?{on:1,ep:ep()}:null]]);b.setAttribute('aria-pressed',on);document.querySelectorAll('.ft').forEach(x=>{if(x.dataset.t===d.p+':'+d.f)x.hidden=!on})}
+  else if(d.f){const on=!isOn(d.p,d.f);put([['f:'+d.p+':'+d.f,on?{on:1,ep:ep()}:null]]);b.setAttribute('aria-pressed',on)}
   else if('go' in d)location.hash='#bed-'+d.go;
   else if(d.jump){const x=$(d.jump);x.open=true;scrollTo({top:x.getBoundingClientRect().top+scrollY-document.querySelector('#v-bed .sticky').offsetHeight-6})}
   else if('open' in d){open=!open;drawNL(cur)}
