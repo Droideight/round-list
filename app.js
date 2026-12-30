@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230j', API=self.WARD_API||'';
+const VER='20261230k', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -40,7 +40,7 @@ function parse(text){
     add({k:'p',v:t});i++}
   const g=(r,re)=>{const k=Object.keys(r).find(k=>re.test(k));return k?r[k]:''};
   const used=new Set;
-  rows.forEach(r=>{const p={bed:g(r,/床號/),name:g(r,/姓名/),chart:g(r,/病歷號/),age:g(r,/年齡/),dept:g(r,/科別/),vs:g(r,/主治/),adm:g(r,/住院/),one:g(r,/一句話/),s:[]};
+  rows.forEach(r=>{const p={bed:g(r,/床號/),name:g(r,/姓名/),chart:g(r,/病歷號/),age:g(r,/年齡/),dept:g(r,/科別/),vs:g(r,/主治/),adm:g(r,/住院/),one:g(r,/一句話/),s:[]},rk=gN(g(r,/^AI分級$/).trim().toUpperCase());if(Object.keys(r).includes('AI分級'))p.risk={v:rk,why:g(r,/^AI理由$/).trim()};
     const hit=beds.find(b=>!used.has(b)&&(b.h+' ').startsWith(p.bed+' ')&&b.h.includes(p.name))||beds.find(b=>!used.has(b)&&(b.h+' ').startsWith(p.bed+' '));
     if(hit){used.add(hit);p.s=hit.s}o.pts.push(p)});
   beds.filter(b=>!used.has(b)).forEach(b=>{const m=b.h.match(/^((?:\w{2,4} )?\S+) ?(\S*) ?(.*)$/);o.pts.push({bed:m?m[1]:b.h,name:m?m[2]:'',chart:'',age:m?m[3]:'',dept:'',vs:'',adm:'',one:'',s:b.s})});
@@ -212,13 +212,13 @@ const snap=(p,d)=>get('s:'+p.id+':'+(d||p.date))||{s:[]};
 const days=id=>[...E[mode].keys()].filter(k=>k.startsWith('s:'+id+':')).map(k=>k.split(':')[2]).sort().reverse();
 const notes=id=>[...E[mode]].filter(([k])=>k.startsWith('n:'+id+':')).map(([k,v])=>({k,...v})).sort((a,b)=>b.at-a.at);
 // ---------- 危險分級 ----------
-// 手動等級存在 g:病人 { v, at }，匯入清單不會動到；從未分過級或選「-」都顯示 -。
-// 系統建議日後另存 gs:病人 { v, why, at }，只當參考，不寫進 g:，手動的優先
-const GR=[['A1','非常不穩定，隨時可能死亡'],['A2','介於 B 與 A1 之間'],['B','有警訊，有可能惡化'],['C','穩定'],['-','無法判斷']],gOf=id=>{const v=(get('g:'+id)||{}).v;return GR.some(x=>x[0]===v)?v:'-'},gI=id=>GR.findIndex(x=>x[0]===gOf(id)),gCl=v=>v==='-'?'N':v;
+// 手動等級存在 g:病人 { v, at }，匯入清單不會動到。AI 建議另存 gs:病人 { v, why, at, stamp }，每次匯入更新。
+// 顯示時手動的優先；沒有手動才用 AI 的；兩者都沒有就顯示 -
+const GR=[['A1','非常不穩定，隨時可能死亡'],['A2','介於 B 與 A1 之間'],['B','有警訊，有可能惡化'],['C','穩定'],['-','無法判斷']],gN=v=>GR.some(x=>x[0]===v)?v:'-',gOf=id=>gN((get('g:'+id)||get('gs:'+id)||{}).v),gI=id=>GR.findIndex(x=>x[0]===gOf(id)),gCl=v=>v==='-'?'N':v;
 let gO=null,fG='',gS=false;try{gS=localStorage.getItem('gsort')==='1'}catch(e){}
-const grBtn=id=>{const g=get('g:'+id),v=gOf(id),old=g&&v!=='-'&&day(g.at)!==day(now());return `<button class="gr g${gCl(v)}" data-gt="${esc(id)}" aria-expanded="${gO===id}" aria-label="危險分級 ${v}"><small>${old?md(day(g.at)):'分級'}</small>${v}</button>`};
-const grPick=id=>{if(gO!==id)return'';const g=get('g:'+id),v=g?gOf(id):'';return `<div class="gp">${GR.map(x=>`<button class="g${gCl(x[0])}" data-gv="${x[0]}" data-p="${esc(id)}" aria-pressed="${x[0]===v}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}${g?`<p class="sub">${when(g.at)} 設定</p>`:''}</div>`};
-const flags=id=>`<div class="flags">${grBtn(id)}${FL.map(f=>`<button data-f="${f[0]}" data-p="${esc(id)}" aria-pressed="${isOn(id,f[0])}" aria-label="${f[2]}">${f[1]}</button>`).join('')}${grPick(id)}</div>`;
+const grBtn=id=>{const m=get('g:'+id),g=m||get('gs:'+id),v=gOf(id),old=g&&v!=='-'&&day(g.at)!==day(now()),tx=[g&&!m?'AI':'',old?md(day(g.at)):''].filter(Boolean).join(' ');return `<button class="gr g${gCl(v)}" data-gt="${esc(id)}" aria-expanded="${gO===id}" aria-label="危險分級 ${v}${tx?'，'+tx:''}"><b>${v}</b>${tx?`<small>${tx}</small>`:''}</button>`};
+const grPick=id=>{if(gO!==id)return'';const g=get('g:'+id),s=get('gs:'+id),v=g?gOf(id):'';return `<div class="gp">${GR.map(x=>`<button class="g${gCl(x[0])}" data-gv="${x[0]}" data-p="${esc(id)}" aria-pressed="${x[0]===v}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}${g?`<p class="sub">${when(g.at)} 設定</p>`:''}${s?`<p class="sub">AI 建議 <b class="n">${esc(gN(s.v))}</b>${s.why?'：'+esc(s.why):''}</p>${g?`<button class="ga" data-ga="${esc(id)}">改用 AI 建議</button>`:''}`:''}</div>`};
+const flags=(id,bar)=>`<div class="flags${bar?' bar7':''}">${bar?grBtn(id):''}${FL.map(f=>`<button data-f="${f[0]}" data-p="${esc(id)}" aria-pressed="${isOn(id,f[0])}" aria-label="${f[2]}">${f[1]}</button>`).join('')}${grPick(id)}</div>`;
 const since=()=>mode==='d'&&get('epoch')?get('epoch').at:new Date(new Date(now()).setHours(0,0,0,0)).getTime();
 
 // ---------- 搜尋 ----------
@@ -248,11 +248,11 @@ function drawList(){if(isG())return drawGuest();const P=pts(),wards=[...new Set(
     shown.push(p.id);const w=bg?gOf(p.id):ward(p.bed);if(bg){if(w!==lastW){lastW=w;h+=`<div class="ward">${w}<small>${w==='-'?'無法判斷或未分級':GR[gI(p.id)][1]}</small></div>`}}else if((wards.length>1||(wards.length&&NW.length))&&w!==lastW){lastW=w;h+=`<div class="ward">${esc(w||'未標病房')}</div>`+(w||!all?'':`<div class="nw"><select data-nw aria-label="補上病房"><option value="">選擇病房</option>${wards.map(x=>`<option>${esc(x)}</option>`).join('')}</select><button data-nwk>套用</button><button class="danger" data-nwo>移出這 ${NW.length} 位</button></div>`)}
     const n=notes(p.id).length,dr=unsaved(p.id);
     const ckn=outX(ckKey(p.id));
-    const info=`<span class="no">${hl(p.bed,T)}</span><span class="nm">${hl(p.name,T)}</span><span class="sub">${hl(p.age,T)}</span>`+
+    const info=`<i class="gsp"></i><span class="no">${hl(p.bed,T)}</span><span class="nm">${hl(p.name,T)}</span><span class="sub">${hl(p.age,T)}</span>`+
       `<span class="one">${hl(p.one,T)}</span><span class="sub">${hl([p.vs,p.adm].filter(Boolean).join('　'),T)}</span>`+
       (p.demo?'<span class="tagn">模擬</span>':'')+(n?`<span class="tagn">筆記 ${n}</span>`:'')+(dr?'<span class="tagn">尚未存檔</span>':'')+(ckn?`<span class="tagn">勾選 ${ckn.n}</span>`:'')+(p.date&&p.date<top?`<span class="tagn">${md(p.date)} 的資料</span>`:'')+
       hits.map(x=>`<span class="hit"><b>${esc(x[0])}</b>　${hl(snip(x[1],T),T)}</span>`).join('');
-    h+=sel?`<div class="bed"><label class="pk"><input type="checkbox" data-sel="${esc(p.id)}" ${sel.has(p.id)?'checked':''}><span>${info}</span></label></div>`:`<div class="bed"><a href="#bed-${esc(p.r)}">${info}</a>${flags(p.id)}</div>`});
+    h+=sel?`<div class="bed"><label class="pk"><input type="checkbox" data-sel="${esc(p.id)}" ${sel.has(p.id)?'checked':''}><span>${info}</span></label><b class="gr g${gCl(gOf(p.id))}">${gOf(p.id)}</b></div>`:`<div class="bed"><a href="#bed-${esc(p.r)}">${info}</a>${grBtn(p.id)}${flags(p.id)}</div>`});
   if(!P.length)sel=null;
   const AL=sel||T.length||fW||fV||fS||fG?[]:adms();
   $('rows').innerHTML=(P.some(p=>p.demo)&&!sel?'<div class="msg un"><span>目前是模擬數據，不是真實病人。匯入清單時會自動清除。</span><button data-demox>清除</button></div>':'')+(AL.length?`<div class="ward">接病人　${AL.length} 份</div>`+admRows(AL):'')+(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，7 天內可在「已移出」救回。</span><button data-undo>復原</button></div>`:'')+
@@ -267,7 +267,7 @@ function demoClear(){const S=new Set(demos());if(S.size)put([...E[mode].keys()].
 async function demoLoad(b){b.disabled=true;const me=auth,m0=mode;try{if(!self.WARD_DEMO)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='demo.js';s.onload=ok;s.onerror=no;document.head.append(s)})}catch(e){b.disabled=false;warn('模擬數據載入失敗，請再試一次。');return}
   if(auth!==me||mode!==m0||pts().length)return;const W=self.WARD_DEMO,df=Math.round((new Date(day(now())+'T12:00')-new Date(W.day+'T12:00'))/864e5),to=d=>new Date(new Date(W.day.slice(0,8)+z(+d)+'T12:00').getTime()+df*864e5);
   const o=parse(W.t.replace(/(2026)([-/])12[-/](\d\d)|(?<![\d/.])12\/(0\d|1\d)(?!\d)/g,(m,y,s,a,b)=>{const d=to(a||b),q=[z(d.getMonth()+1),z(d.getDate())];return y?[d.getFullYear(),...q].join(s):q.join('/')})),ops=[];let at=now()-36e5;
-  o.pts.forEach(p=>{const id='c'+p.chart,{s,...row}=p;ops.push(['p:'+id,{r:uid(),...row,date:o.day,out:0,demo:1}],['s:'+id+':'+o.day,{row,stamp:o.stamp,s}]);
+  o.pts.forEach(p=>{const id='c'+p.chart,{s,risk,...row}=p;ops.push(['p:'+id,{r:uid(),...row,date:o.day,out:0,demo:1}],['s:'+id+':'+o.day,{row,stamp:o.stamp,s}]);
     (W.n[p.chart]||[]).forEach((n,i)=>ops.push(['n:'+id+':demo'+i,{...n,at:at+=12e4}]));if(W.x[p.chart])ops.push([ckKey(id),W.x[p.chart]])});
   put(ops);drawList();scrollTo(0,0)}
 function pickBar(){const a=document.querySelector('[data-picka]'),o=document.querySelector('[data-picko]'),hid=[...sel].filter(i=>!shown.includes(i)).length;
@@ -306,7 +306,7 @@ function wireEd(p,r){const f=$('edf');if(!f)return;f.oninput=()=>{eB.w=$('edw').
 function drawBed(r){const P=pts(),p=P.find(x=>x.r===r);if(!p){location.hash='#list';return}
   if(cur!==p.id){curDay='';oV=false}cur=p.id;const L=shown.includes(p.id)?shown.map(i=>P.find(x=>x.id===i)).filter(Boolean):P,i=L.findIndex(x=>x.id===p.id),D=days(p.id);if(!D.includes(curDay))curDay='';
   const sn=snap(p,curDay),x=curDay&&sn.row?{...p,...sn.row}:p,base=sn.s.filter(s=>!s.t&&s.b.length),secs=sn.s.filter(s=>s.t&&s.b.length),g=(j,l)=>`<button ${L[j]?`data-go="${esc(L[j].r)}"`:'disabled'}>${l}</button>`;
-  $('v-bed').innerHTML=`<div class="sticky bar"><div class="top">${g(i-1,'上一床')}<div class="who">${esc(p.bed)} ${esc(p.name)}<small>${p.demo?"模擬　":""}${esc(p.age)}　${i+1} / ${L.length}</small></div>${g(i+1,'下一床')}</div><div id="bf">${flags(p.id)}</div></div>`+
+  $('v-bed').innerHTML=`<div class="sticky bar"><div class="top">${g(i-1,'上一床')}<div class="who">${esc(p.bed)} ${esc(p.name)}<small>${p.demo?"模擬　":""}${esc(p.age)}　${i+1} / ${L.length}</small></div>${g(i+1,'下一床')}</div><div id="bf">${flags(p.id,1)}</div></div>`+
    (secs.length>1?`<div class="jump">${secs.map((s,j)=>`<button data-jump="s${j}">${esc(s.t)}</button>`).join('')}</div>`:'')+
    (x.one?`<p class="one-big">${esc(x.one)}</p>`:'')+
    `<dl>${[['病歷號',p.chart],['主治',x.vs],['科別',x.dept],['住院日',x.adm]].filter(x=>x[1]).map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`+edBox(p,P)+
@@ -581,10 +581,12 @@ $('im2').onclick=e=>{const d=e.target.dataset;if(d.c){plan.X[d.i].c=d.c;drawPlan
 $('im2').onchange=e=>{const i=e.target.dataset.ask;if(i!=null){plan.X[i].c=e.target.value;drawPlan()}};
 function applyPlan(){if(plan.X.some(x=>x.c!=='k'))demoClear();const {o,X}=plan,ops=[],paired=new Set(X.filter(x=>x.g==='ask').map(x=>x.c)),D=o.day,at=now();
   X.forEach(x=>{if(x.g==='old'){if(x.c==='o'&&!paired.has(x.id)){const {id,...p}=x.p;ops.push(['p:'+id,{...p,out:at}])}return}
-    if(!x.c||x.c==='k')return;const id=x.g==='ask'?(x.c==='a'?'x'+uid():x.c):x.id,old=get('p:'+id),{s,...row}=x.p;if(!row.chart)delete row.chart;
+    if(!x.c||x.c==='k')return;const id=x.g==='ask'?(x.c==='a'?'x'+uid():x.c):x.id,old=get('p:'+id),{s,risk,...row}=x.p;if(!row.chart)delete row.chart;
     const newer=!old||!old.date||D>=old.date,nx={...(old||{r:uid()}),...(newer?{...row,date:D}:{}),out:0};
     if(newer&&old&&old.ed){const ed={},oe=edOf(old);delete nx.ed;for(const f in oe){const m=oe[f][0];if(same(f,m,row[f])){if(f==='bed'&&ward(m)&&!ward(row.bed)){nx.bed=m;ed.bed=[m,row.bed]}}else if(x.c==='h'||(x.g==='ask'&&same(f,oe[f][1],row[f]))){nx[f]=m;ed[f]=[m,row[f]||'']}}if(Object.keys(ed).length)nx.ed=ed}
     ops.push(['p:'+id,nx]);
+    // AI 判定 A2、A1：匯入這份清單時自動勾一次「危」。之後取消就維持取消，同一份清單再貼一次也不會重勾；手動選的等級不會自動勾
+    if(newer){const g0=get('gs:'+id);if(risk){ops.push(['gs:'+id,{...risk,at,stamp:o.stamp}]);if(/^A[12]$/.test(risk.v)&&!(g0&&g0.stamp===o.stamp))ops.push(['f:'+id+':D',{on:1,ep:ep(),ai:1}])}else if(g0)ops.push(['gs:'+id,null])}
     const was=get('s:'+id+':'+D);ops.push(['s:'+id+':'+D,{row,stamp:o.stamp,s:s.length||!was?s:was.s}])});
   const e=get('epoch');if(mode==='m'&&ops.length&&(!e||D>e.id))ops.push(['epoch',{id:D,at:now()}]); // 主責：貼上新一天的清單，每日狀態歸零
   if(ops.length&&(!get('stamp')||o.stamp>=get('stamp')))ops.push(['stamp',o.stamp]);
@@ -648,7 +650,7 @@ $('rows').onchange=e=>{const i=e.target.dataset.sel;if(i){e.target.checked?sel.a
 $('q').oninput=e=>{q=e.target.value.trim();drawList()};
 $('f-ward').onchange=e=>{fW=e.target.value;drawList()};$('f-vs').onchange=e=>{fV=e.target.value;drawList()};$('f-st').onchange=e=>{fS=e.target.value;drawList()};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!auth)return;const d=b.dataset;
-  if(d.gt||d.gv){const id=d.gt||d.p,was=gO;if(d.gv){put([['g:'+id,{v:d.gv,at:now()}]]);gO=null}else gO=was===id?null:id;if(here()[0]==='bed')$('bf').innerHTML=flags(cur);else{const y=scrollY;drawList();scrollTo(0,y)}}
+  if(d.gt||d.gv||d.ga){const id=d.gt||d.ga||d.p,was=gO;if(d.ga){put([['g:'+id,null]]);gO=null}else if(d.gv){put([['g:'+id,{v:d.gv,at:now()}]]);gO=null}else gO=was===id?null:id;if(here()[0]==='bed')$('bf').innerHTML=flags(cur,1);else{const y=scrollY;drawList();scrollTo(0,y)}}
   else if(d.gf){fG=fG===d.gf?'':d.gf;gO=null;drawList()}
   else if('gs' in d){gS=!gS;gO=null;try{localStorage.setItem('gsort',gS?'1':'0')}catch(x){}drawList()}
   else if(d.f){const on=!isOn(d.p,d.f);put([['f:'+d.p+':'+d.f,on?{on:1,ep:ep()}:null]]);b.setAttribute('aria-pressed',on)}
@@ -701,7 +703,7 @@ function route(){flush();const [v,h]=here();document.body.className=mode==='d'?'
     if(v==='bed'&&terms().length){const m=$('v-bed').querySelector('mark');if(m)m.scrollIntoView({block:'center'})}}}
 // 其他裝置的變更進來時重畫，但不打斷正在輸入的框
 function refresh(){if(!auth)return;const [v]=here(),a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.id!=='q'&&a.type!=='checkbox'&&a.offsetParent&&v!=='list';$('upd').textContent=get('stamp')||'';
-  if(v==='import'||v==='set')return;if(typing||dSave||aF.size){if(v==='bed'){if($('bf'))$('bf').innerHTML=flags(cur);drawNL(cur)}return}
+  if(v==='import'||v==='set')return;if(typing||dSave||aF.size){if(v==='bed'){if($('bf'))$('bf').innerHTML=flags(cur,1);drawNL(cur)}return}
   const y=scrollY,c=cat,ep0=edP,o=open;route();cat=c;edP=ep0;open=o;if(v==='bed'||v==='notes'){fill(cur);drawNL(cur)}scrollTo(0,y)}
 addEventListener('scroll',()=>{if(at===mode+here()[1])lastY=scrollY},{passive:true});addEventListener('hashchange',()=>{const h=location.hash;if(isG()&&/^#?$|^#(login|reg)$/.test(h))closeGuest();else if(!auth&&gHas(h))openGuest();else if(auth&&!isG()&&h==='#admit'){flush();openAdm()}nameBar();route()});
 $('ver').textContent='版本 '+VER;
