@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261230v', API=self.WARD_API||'';
+const VER='20261230w', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -569,7 +569,7 @@ function drawAdm(id){const v0=$('v-adm');if(!(get('a:'+id)||{})._){location.hash
 let kit=null,kitB=false;
 function kitLoad(){if(kit||kitB)return;kitB=true;fetch('kit.json').then(r=>r.json()).then(o=>{kit=o;if(here()[0]==='adm'&&$('ao'))drawAo()}).catch(()=>{}).finally(()=>setTimeout(()=>kitB=false,5000))}
 function kitBox(){kitLoad();const o=kit;if(!o)return '';
-  return sec('anx',esc(o.title),`<ol class="nx">${o.steps.map(x=>`<li>${esc(isG()&&x.g||x.t)}${x.a==='url'&&o.url?`<div class="row"><a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">打開 Admission 機器鵝</a></div>`:x.a==='bookmark'?`<div class="row"><button data-kb>複製書籤 ${esc(o.bookmarkVer)}</button></div>`:''}${x.n?`<span class="sub">${esc(x.n)}</span>`:''}</li>`).join('')}</ol>`,true)}
+  return sec('anx',esc(o.title),`<ol class="nx">${o.steps.map(x=>`<li>${x.w?`<p class="nw">${esc(x.w)}</p>`:''}${esc(isG()&&x.g||x.t)}${x.a==='url'&&o.url?`<div class="row"><a class="btn" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">打開 Admission 機器鵝</a></div>`:x.a==='bookmark'?`<div class="row"><button data-kb>複製書籤 ${esc(o.bookmarkVer)}</button></div>`:''}${x.n?`<span class="sub">${esc(x.n)}</span>`:''}</li>`).join('')}</ol>`,true)}
 function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+`<div class="row"><button class="main" data-acp ${t?'':'disabled'}>${isG()?"複製":"複製給機器鵝"}${n?`（${n} 題）`:''}</button></div>`+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')+kitBox()+askReg())}
 function aHead(){const v=aV();$('v-adm').querySelectorAll('details[data-o^=a]').forEach(d=>{const [i,g]=d.dataset.o.slice(1).split(/\.(.*)/),n=(ADM.S[i]||{}).s,s=aSecs(v).find(x=>x.s===n);if(!s)return;const G=g&&s.G.find(x=>x.g===g);if(g&&!G)return;d.firstElementChild.textContent=G?aTi(g,G.q.filter(q=>aText(q,v[aKey(s,G,q)])).length):aTi(s.s,aN(s,v))})}
 function aTap(k,o){flushA();const v=aV(),[s,q]=(()=>{for(const s of aSecs(v))for(const [kk,q] of aItems(s,v))if(kk===k)return [s,q];return []})();if(!q)return;

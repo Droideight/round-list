@@ -288,3 +288,4 @@ nav{padding-left:0!important}
 .go{flex-wrap:wrap}.go .ck{flex:1 1 100%;min-height:36px}#v-rec .c3>.row .danger,.rcr .danger{border:0;background:none;text-decoration:underline}
 @media(min-width:900px){.rr{display:grid;grid-template-columns:270px 1fr 1fr 90px;gap:0 14px;align-items:center;min-height:50px}.rr .ro:empty,.rr .rt2:empty{display:block}.rr:hover{background:var(--soft)}}
 .nx{margin:0;padding-left:1.5em}.nx li{margin:0 0 12px;padding-left:4px;line-height:1.6}.nx li:last-child{margin:0}.nx .row{margin:6px 0 2px}.nx .sub{display:block}
+.nx .nw{margin:0 0 6px;padding:8px 10px;border:2px solid #b00000;color:#b00000;font-weight:bold;background:#fff}
