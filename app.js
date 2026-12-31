@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261231f', API=self.WARD_API||'';
+const VER='20261231g', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -293,7 +293,7 @@ function drawList(){if(isG())return drawGuest();const P=pts(),wards=[...new Set(
   const AL=sel||T.length||fW||fV||fS||fG?[]:adms();
   const OD=sel?[]:oldD(P);
   $('rows').innerHTML=imBox()+(OD.length?`<div class="msg od"><p>「危」已由危險分級取代。以下 ${OD.length} 位標過「危」但還沒分級，點姓名選等級：</p><p>${OD.map(p=>`<a href="#bed-${esc(p.r)}">${esc(p.bed)} ${esc(p.name)}</a>`).join('、')}</p><button data-odx>不用再提醒</button></div>`:'')+(P.some(p=>p.demo)&&!sel?'<div class="msg un"><span>目前是模擬數據，不是真實病人。匯入清單時會自動清除。</span><button data-demox>清除</button></div>':'')+(AL.length?`<div class="ward">接病人　${AL.length} 份</div>`+admRows(AL):'')+(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，${undoR?'並收進紀錄，':''}7 天內可在「已移出」救回${recLv()&&!undoR?'或收進紀錄':''}。</span><button data-undo>復原</button></div>`:'')+
-    (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${gOn?`<div class="gb">${GC.map(x=>`<button class="g${gCl(x[0])}" data-gf="${x[0]}" aria-pressed="${fG===x[0]}" aria-label="只看分級 ${x[0]}"><b>${x[0]}</b> ${x[1]}</button>`).join('')}</div>`:''}${sel?'':mn('lm','更多',`${gOn?`<button data-gs aria-pressed="${gS}">${gS?'依床號排序':'依分級排序'}</button>`:''}<button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`,'pop')}</div>`+(h||'<p>沒有符合的床。</p>')+
+    (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${gOn?`<div class="gb">${GC.map(x=>`<button class="g${gCl(x[0])}" data-gf="${x[0]}" aria-pressed="${fG===x[0]}" aria-label="只看分級 ${x[0]}"><b>${x[0]}</b> ${x[1]}</button>`).join('')}</div>`:''}${sel?'':mn('lm','更多',`${gOn?`<button data-gs aria-pressed="${gS}">${gS?'依床號排序':'依分級排序'}</button>`:''}<button data-exp>匯出這 ${shown.length} 床</button><button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`,'pop')}</div>`+(h||'<p>沒有符合的床。</p>')+
      (sel?'<div class="go">'+(recLv()?`<label class="ck"><input type="checkbox" data-rs ${rS?'checked':''}>同時收進紀錄</label>`:'')+'<button data-pickx>取消</button><button data-picka></button><button class="main" data-picko></button></div>':''):`<p>${ready()?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>或<button class="lk" data-demo>使用模擬數據</button>`:'資料下載中'}</p>`);
   if(sel)pickBar()}
 // 雲端下載過一次，或資料本來就只在裝置上，才能說「沒有病人」
@@ -695,6 +695,15 @@ const recTip=()=>{const l=recLv();return !l||l==='s'?'':auth.trust?'紀錄只存
 let rB=null,rQ='',rM=null,rS=false,rDone=''; // rB：正在填備註的病人；rM：正在改備註的紀錄；rS：批次移出時同時收進
 function recOf(id,memo){const v=get('p:'+id),p=[...pts(),...outs()].find(x=>x.id===id)||v,o={m:mode,i:id,at:now(),memo:(memo||'').trim(),p:{}};for(const f of ['bed','name','chart','age','dept','vs','adm','one'])if(p[f])o.p[f]=p[f];if(p.demo)o.demo=1;if(!recFull())return o;
   const xk=[...E[mode].keys()].filter(k=>k.startsWith('x:'+id+':')&&outX(k)).sort().pop();return {...o,f:1,g:gOf(id),d:p.date,s:snap(v.date?{id,date:v.date}:p).s,n:notes(id).map(n=>({t:n.t,at:n.at,...(n.kind==='vs'?{kind:'vs'}:{})})),...(xk?{x:outX(xk).o,xd:xk.split(':')[2]}:{}),k:FL.filter(f=>isOn(id,f[0])).map(f=>f[1])}}
+// 匯出目前列出的病人（Pin 12/31，大查房交班單用，不是長期功能）：純文字檔，只在瀏覽器裡產生。查房鵝內文照匯入時的原樣
+function expText(){const P=pts(),L=shown.map(i=>P.find(p=>p.id===i)).filter(Boolean),o=[`查房鵝匯出 v1 | ${VER} | ${day(now())} ${when(now()).split(' ')[1]} | ${mode==='m'?'主責':'值班'} | ${L.length} 床`],one=x=>String(x??'').replace(/\s*\n\s*/g,'<br>'),B=b=>b.k==='p'?[one(b.v)]:b.k==='ul'?b.v.map(x=>'- '+one(x)):b.k==='tb'?[b.h,b.h.map(()=>'---'),...b.v].map(r=>'| '+r.map(one).join(' | ')+' |'):b.k==='pre'?['```',...b.v,'```']:[JSON.stringify(b)];
+  L.forEach((p,i)=>{const v=get('s:'+p.id+':'+p.date),N=notes(p.id).slice().reverse(),K=FL.filter(f=>isOn(p.id,f[0])&&f[0]!=='D').map(f=>f[2]),xk=[...E[mode].keys()].filter(k=>k.startsWith('x:'+p.id+':')&&outX(k)).sort().pop();
+    o.push('',`## ${i+1}/${L.length} ${p.bed} ${p.name}`,...[['床號',p.bed],['姓名',p.name],['病歷號',p.chart],['年齡性別',p.age],['科別',p.dept],['主治',p.vs],['住院日',p.adm],['一句話',p.one],['危險分級',gOf(p.id)],['標記',K.join('、')],['查房鵝日期',p.date],['查房鵝產生時間',v&&v.stamp]].map(x=>x[0]+'：'+one(x[1])));
+    if(!v)o.push('### 查房鵝｜沒有內文');else for(const s of v.s)if(s.t||s.b.length)o.push('### 查房鵝｜'+(s.t||'開頭'),...s.b.flatMap(B));
+    for(const n of N)o.push(`### ${n.kind==='vs'?'主治交代':'筆記'}｜${when(n.at)}`,n.t);if(unsaved(p.id))o.push('### 筆記｜有尚未存檔的內容，沒有匯出');
+    if(xk)o.push('### 查房勾選｜'+xk.split(':')[2],...ckTxt(outX(xk).o).map(x=>x[0]+'：'+one(x[1])));o.push(`（第 ${i+1} 床結束）`)});
+  return [...o,'',`查房鵝匯出結束 | ${L.length} 床`].join('\n')}
+function expFile(){flush();const a=document.createElement('a'),w=fW&&/^[\w-]+$/.test(fW)?'_'+fW:'';a.href=URL.createObjectURL(new Blob(['\ufeff'+expText()],{type:'text/plain;charset=utf-8'}));a.download=`ward-export${w}_${day(now()).replace(/-/g,'')}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 function recSave(ids,memo){const L=ids.map(i=>[uid(),recOf(i,memo)]);if(recAll()+L.reduce((n,x)=>n+recSize(x[1]),0)>REC.max){warn('紀錄清單已滿，請先刪除不需要的紀錄。');return null}recPut(L,recLv()==='s'?'s':'l');nav();return L.map(x=>x[0])}
 const recHas=p=>recs().filter(x=>x.i===p.id||(p.chart&&x.p.chart===p.chart));
 function recBox(p,here){if(!recLv())return '';const on=rB&&rB.id===p.id,H=recHas(p);if(!on)return `<button class="lk" data-rec="${esc(p.id)}">收進紀錄</button>`;
@@ -807,6 +816,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');for(con
   else if('pickx' in d){sel=null;drawList()}
   else if('picka' in d){const all=shown.every(i=>sel.has(i));shown.forEach(i=>all?sel.delete(i):sel.add(i));document.querySelectorAll('[data-sel]').forEach(x=>x.checked=!all);pickBar()}
   else if('picko' in d)twice(b,()=>moveOut([...sel],rS));
+  else if('exp' in d){expFile();mSet('lm',false)}
   else if('outall' in d)twice(b,()=>moveOut(pts().map(p=>p.id)));
   else if('undo' in d){if(undoR){recPut(undoR.map(k=>[k,null]));undoR=null}const L=undo.filter(i=>(get('p:'+i)||{}).out);undo=null;put(L.map(i=>['p:'+i,{...get('p:'+i),out:0}]));drawList()}
   else if('nwk' in d)setNW();
