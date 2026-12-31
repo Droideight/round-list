@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261231g', API=self.WARD_API||'';
+const VER='20261231h', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -266,8 +266,8 @@ function snip(s,T){const i=Math.min(...T.map(t=>{const j=s.toLowerCase().indexOf
 const FS=[['-V','VS 未查'],['-S','R 未看'],['+E','有事'],['+H','交班'],['-W','未寫'],['+V','VS 已查'],['+S','R 已看'],['+W','已寫']];
 const admRows=L=>L.map(x=>{const n=aCount(x.v);return `<div class="cf"><div><a href="#adm-${esc(x.id)}"><b>${esc(x.m.n)}</b></a> <span class="sub">${when(x.m.at)}　${aVer(kid(x.v))}　${n?`已填 ${n} 題`:'尚未填寫'}${aWarn(x.v)?`<br>${aWarn(x.v)}`:''}</span></div><button data-acx="${esc(x.id)}" ${n?'':'disabled'}>複製</button><button class="danger" data-adx="${esc(x.id)}">刪除</button></div>`}).join('');
 // 登入後選單的「接病人」：有內容時列出，沒有時直接開一份（在選單的點擊處理）
-function drawAdms(){const L=adms();$('v-adms').innerHTML=`<h2>接病人</h2>`+(L.length?admRows(L):'<p>目前沒有內容。</p>')+'<div class="row"><button class="main" data-anew>新增一份</button></div>'}
-function drawGuest(){const L=adms();$('rows').innerHTML=`<h2>接病人</h2>`+(L.length?admRows(L):'<p>目前沒有內容。</p>')+`<div class="row"><button class="main" data-anew>新增一份</button>${L.length?'<button class="danger" data-gx>清除全部</button>':''}</div>`+askReg()}
+function drawAdms(){const L=adms();$('v-adms').innerHTML=`<h2>接病人</h2>`+rxBox()+(L.length?admRows(L):'<p>目前沒有內容。</p>')+'<div class="row"><button class="main" data-anew>新增一份</button></div>'}
+function drawGuest(){const L=adms();$('rows').innerHTML=`<h2>接病人</h2>`+rxBox()+(L.length?admRows(L):'<p>目前沒有內容。</p>')+`<div class="row"><button class="main" data-anew>新增一份</button>${L.length?'<button class="danger" data-gx>清除全部</button>':''}</div>`+askReg()}
 const askReg=()=>gAsk&&isG()?'<div class="msg un"><span>想管理整份病人清單？</span><a class="btn" href="#reg">申請帳號</a></div>':'';
 const oldD=P=>P.filter(p=>isOn(p.id,'D')&&!get('g:'+p.id)&&!get('gs:'+p.id)); // 以前標過「危」、還沒分級的病人
 function drawList(){if(isG())return drawGuest();const P=pts(),wards=[...new Set(P.map(p=>ward(p.bed)).filter(Boolean))],vs=[...new Set(P.map(p=>p.vs).filter(Boolean))].sort();
@@ -573,21 +573,46 @@ function aItem(k,q,x){x=x||{};const c=x.c||[],bt=(o,l)=>`<button data-a="${esc(k
 const aTi=(t,n)=>t+(n?`　已填 ${n} 題`:'');
 function drawAdm(id){const v0=$('v-adm');if(!(get('a:'+id)||{})._){location.hash='#list';return}cur=aR=id;const v=aV(),ae=document.activeElement,B=v0.contains(ae)?[...v0.querySelectorAll('button,summary')].indexOf(ae):-1;
   const bulk=(s,g)=>`<div class="row"><button data-ab="${esc(s.s+'|'+(g?g.g:''))}">${g?'其餘都問過，皆否認':'其餘疾病都問過，皆否認'}</button></div>`;
-  v0.innerHTML=`<div class="sticky bar"><div class="top"><a class="btn" href="${isG()?'#admit':'#list'}">${isG()?'全部':'回清單'}</a><div class="who">接病人<small>${aVer(kid(v))}</small></div><div class="seg" role="group" aria-label="表單版本">${['成人','小兒'].map(x=>`<button data-af="${x}" aria-pressed="${kid(v)===(x==='小兒')}">${x}版</button>`).join('')}</div></div></div><div class="ai"><div class="al"><span>代號</span><input class="w" id="anm" maxlength="30" aria-label="代號" autocomplete="off" value="${esc(v._.n)}"></div></div>${aWarn(v)?`<p class="aw">${aWarn(v)}</p>`:''}`+
+  v0.innerHTML=`<div class="sticky bar"><div class="top"><a class="btn" href="${isG()?'#admit':'#list'}">${isG()?'全部':'回清單'}</a><div class="who">接病人<small>${aVer(kid(v))}</small></div><div class="seg" role="group" aria-label="表單版本">${['成人','小兒'].map(x=>`<button data-af="${x}" aria-pressed="${kid(v)===(x==='小兒')}">${x}版</button>`).join('')}</div></div></div>${rxBox()}<div class="ai"><div class="al"><span>代號</span><input class="w" id="anm" maxlength="30" aria-label="代號" autocomplete="off" value="${esc(v._.n)}"></div></div>${aWarn(v)?`<p class="aw">${aWarn(v)}</p>`:''}`+
    aSecs(v).map(s=>{const o='a'+ADM.S.findIndex(x=>x.s===s.s),h=s.G?aGrp(s,v).map((g,i)=>sec(o+'.'+g.g,aTi(esc(g.g),g.q.filter(q=>aText(q,v[aKey(s,g,q)])).length),g.q.map(q=>aItem(aKey(s,g,q),q,v[aKey(s,g,q)])).join('')+(s.bulk?bulk(s,g):''),!!g.sur)).join(''):s.q.map((q,i)=>(aShow(s,q,v)?aItem(aKey(s,null,q),q,v[aKey(s,null,q)]):'')+(s.bulk===i+1?bulk(s):'')).join('');return sec(o,aTi(s.s,aN(s,v)),h,!!s.on)}).join('')+
    `<div id="ao"></div><div class="row"><button class="danger" data-axs="${esc(id)}">刪除這一份</button></div>`;
   if(B>=0){const e=v0.querySelectorAll('button,summary')[B];if(e)e.focus({preventScroll:true})}drawAo()}
+// ---------- 從手機傳到電腦：電腦出數字，手機輸入。內容用電腦的公鑰加密，後端只經手密文 ----------
+// 只給不同步的人用（沒登入，或 lv5 以下）；寬度 900 以上當電腦，以下當手機。rX：電腦端；tX：手機端
+let rX=null,tX=null;const b64=b=>{let s='';for(const x of new Uint8Array(b))s+=String.fromCharCode(x);return btoa(s)},un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),EC={name:'ECDH',namedCurve:'P-256'},S6=s=>String(s).normalize('NFKC').replace(/\D/g,'');
+const ecKey=async(pub,priv)=>crypto.subtle.deriveKey({name:'ECDH',public:pub},priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+async function rxSeal(k,o){const pub=await crypto.subtle.importKey('raw',un64(k),EC,false,[]),me=await crypto.subtle.generateKey(EC,false,['deriveKey']),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await ecKey(pub,me.privateKey),new TextEncoder().encode(JSON.stringify(o)));const e=new Uint8Array(await crypto.subtle.exportKey('raw',me.publicKey)),r=new Uint8Array(77+ct.byteLength);r.set(e);r.set(iv,65);r.set(new Uint8Array(ct),77);return b64(r)}
+async function rxOpen(priv,d){const r=un64(d),pub=await crypto.subtle.importKey('raw',r.slice(0,65),EC,false,[]);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:r.slice(65,77)},await ecKey(pub,priv),r.slice(77))))}
+// 收到的內容只留認得的欄位
+function rxClean(v){if(!v||typeof v!=='object'||!v._||typeof v._.n!=='string')return null;const o={_:{n:v._.n.slice(0,30),at:+v._.at||now()}};for(const k of ['c','nm'])if(typeof v._[k]==='string')o._[k]=v._[k].slice(0,40);for(const k in v)if(k!=='_'&&v[k]&&typeof v[k]==='object'){const x={};if(Array.isArray(v[k].c))x.c=v[k].c.filter(y=>typeof y==='string');if(typeof v[k].t==='string')x.t=v[k].t;for(const f of ['a','d'])if(v[k][f])x[f]=1;o[k]=x}else if(k!=='_'&&typeof v[k]==='string')o[k]=v[k];return o}
+function rxHtml(){if(!isLoc())return '';const r=rX&&rX.me===auth?rX:null,B=(t,c='main')=>`<button class="${c}" data-rx="go">${t}</button>`;if(!r)return `<div class="row">${B('從手機接收')}</div>`;
+  if(r.st==='wait')return `<h3>從手機接收</h3><p>在手機的接病人頁按「傳到電腦」，輸入</p><p class="num" aria-live="polite">${r.code.slice(0,3)} ${r.code.slice(3)}</p><button class="lk" data-rx="no">取消</button>`;
+  if(r.st==='got')return `<div class="row"><b>已收到「${esc(r.n)}」</b>${here()[1]==='adm-'+r.id?'<button class="main" data-acp>複製</button>':`<a class="btn" href="#adm-${esc(r.id)}">打開</a>`}${B('再收一份','lk')}</div>`;
+  return r.st==='load'?'<p>連線中</p>':`<h3>從手機接收</h3><p class="e">${esc(r.err)}</p><div class="row">${B(r.st==='exp'?'換一組':'重試')}</div>`}
+function rxDraw(){document.querySelectorAll('.rx').forEach(b=>morph(b,rxHtml()))}
+const rxBox=()=>isLoc()?`<div class="rx pc">${rxHtml()}</div>`:'';
+async function rxGo(){const me=auth,r=rX={st:'load',me};rxDraw();const on=()=>rX===r&&auth===me,bad=(st,err)=>{if(on()){r.st=st;r.err=err;r.key=null;rxDraw()}};
+  try{const K=await crypto.subtle.generateKey(EC,false,['deriveKey']);r.key=K.privateKey;r.tk=[...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');const k=b64(await crypto.subtle.exportKey('raw',K.publicKey)),a=await call({op:'rx',k,tk:r.tk});if(!on())return;if(!a.ok)return bad('err',a.err==='busy'?'現在使用的人太多，等一下再試。':'目前不能使用。');r.code=a.code;r.st='wait';r.end=Date.now()+a.sec*1000;rxDraw()}catch(e){return bad('err','連不到後端。')}
+  let n=0;while(on()&&r.st==='wait'){await new Promise(f=>setTimeout(f,self.WARD_POLL?200:n++<40?3000:6000));if(!on())return;if(Date.now()>r.end)return bad('exp','數字過期了。');if(document.hidden&&!self.WARD_POLL)continue;let g;try{g=await call({op:'rxg',code:r.code,tk:r.tk})}catch(e){continue}if(!on())return;
+    if(!g.ok){if(g.err==='busy'||g.err==='server')continue;return bad('exp','數字過期了。')}if(!g.d)continue;let v=null;try{v=rxClean(await rxOpen(r.key,g.d))}catch(e){}if(!on())return;if(!v)return bad('err','收到的內容讀不出來，請再傳一次。');
+    flush();const id='z'+uid();put([['a:'+id,v]]);rX={st:'got',me,id,n:v._.n};location.hash='#adm-'+id;return rxDraw()}}
+// 手機端
+function txHtml(on){const t=tX&&tX.id===cur?tX:null;if(!t)return `<button class="main snd" data-tx="ask" ${on?'':'disabled'}>傳到電腦</button>`;if(t.st==='ok')return `<div class="txb"><b>已傳到電腦</b><button class="lk" data-tx="ask">再傳一次</button></div>`;
+  return `<form class="txb" id="txf"><label for="txc">輸入電腦上的數字</label><div class="r"><input id="txc" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="6 位數字"><button class="main" ${t.st==='busy'?'disabled':''}>${t.st==='busy'?'傳送中':'傳送'}</button></div>${t.err?`<p class="e" role="alert">${esc(t.err)}</p>`:'<p class="sub">在電腦的接病人頁按「從手機接收」。</p>'}</form>`}
+async function txGo(){const t=tX,me=auth,c=S6($('txc').value);if(!t||t.st==='busy')return;const end=e=>{if(tX===t&&auth===me){t.st=e?'in':'ok';t.err=e;if($('ao')&&cur===t.id){drawAo();if(e&&$('txc'))$('txc').select()}}};if(c.length!==6)return end('要 6 位數字。');flush();t.st='busy';t.err='';drawAo();
+  try{const k=await call({op:'rxk',code:c});if(!k.ok)return end(k.err==='none'?'沒有這組數字。':'目前不能使用。');const v={...aVof(t.id)};v._={...v._};delete v._.auto;const r=await call({op:'tx',code:c,d:await rxSeal(k.k,v)});end(r.ok?'':r.err==='none'?'沒有這組數字。':r.err==='busy'?'現在使用的人太多，等一下再試。':'沒有傳成功，請再試一次。')}catch(e){end('連不到後端，沒有傳出去。')}}
+$('v-adm').addEventListener('submit',e=>{if(e.target.id==='txf'){e.preventDefault();txGo()}});
 // 「下一步」：連結、書籤全文與步驟在 kit.json，正本與產生方式見 整合_手機版與機器鵝/接病人下一步/
 let kit=null,kitB=false;
 function kitLoad(){if(kit||kitB)return;kitB=true;fetch('kit.json').then(r=>r.json()).then(o=>{kit=o;if(here()[0]==='adm'&&$('ao'))drawAo();else if(cur==='_g'&&$('op'))drawOp()}).catch(()=>{}).finally(()=>setTimeout(()=>kitB=false,5000))}
 // 文字裡的 [按鈕名稱] 會標成底色，表示平台或書籤上的按鈕。kit.json 還沒讀到時只顯示複製按鈕
 const kitP=x=>x.p?`<p>${esc(x.p).replace(/\[([^\]]+)\]/g,'<b class="kk">$1</b>')}</p>`:'',kitN=t=>t?`<p class="sub">${esc(t)}</p>`:'',kitA=(u,t)=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener noreferrer">打開 ${esc(t)} 機器鵝</a>`;
-const kitSteps=(o,btn)=>`<h3 class="nh">${esc(o.title)}</h3><ol class="nx n${o.steps.length}">${o.steps.map((x,i)=>`<li><b class="nt"><i>${i+1}</i>${esc(x.t)}</b>${x.w?`<p class="nw">${esc(x.w)}</p>`:''}${btn(x.a)}${kitP(x)}${kitN(isG()&&x.g||x.n)}</li>`).join('')}</ol>`;
+const kitSteps=(o,btn)=>`<h3 class="nh">${esc(o.title)}</h3><ol class="nx n${o.steps.length}">${o.steps.map((x,i)=>`<li><b class="nt"><i>${i+1}</i>${x.a==='copy'&&isLoc()?`<span class="ph">傳到電腦</span><span class="pc">${esc(x.t)}</span>`:esc(x.t)}</b>${x.w?`<p class="nw">${esc(x.w)}</p>`:''}${btn(x.a)}${kitP(x)}${kitN(x.a==='copy'&&isLoc()?'':x.n)}</li>`).join('')}</ol>`;
 function kitBox(cp){kitLoad();const o=kit;if(!o)return `<div class="row">${cp}</div>`;
   return kitSteps(o,a=>a==='copy'?cp:a==='url'&&o.url?kitA(o.url,'Admission'):'')+sec('ain',esc(o.install.t),`<button data-kb>複製書籤 ${esc(o.bookmarkVer)}</button>${kitP(o.install)}${kitN(o.install.n)}`)}
 // 筆記頁匯出後的步驟；連結結尾的 #mg=batch 讓書籤先開批次產生（規格：共用格式_MGW1.md）
 function kitBatch(){kitLoad();const o=kit&&kit.batch;return o?kitSteps(o,a=>a==='links'?`<div class="row">${o.links.map(l=>kitA(l[1],l[0])).join('')}</div>`:''):''}
-function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')+kitBox(`<button class="main" data-acp ${t?'':'disabled'}>複製${n?`（${n} 題）`:''}</button>`)+askReg())}
+function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')+kitBox((isLoc()?`<div class="ph">${txHtml(!!t)}</div>`:'')+`<button class="main" data-acp ${t?'':'disabled'}>複製${n?`（${n} 題）`:''}</button>`)+askReg())}
 function aHead(){const v=aV();$('v-adm').querySelectorAll('details[data-o^=a]').forEach(d=>{const [i,g]=d.dataset.o.slice(1).split(/\.(.*)/),n=(ADM.S[i]||{}).s,s=aSecs(v).find(x=>x.s===n);if(!s)return;const G=g&&s.G.find(x=>x.g===g);if(g&&!G)return;d.firstElementChild.textContent=G?aTi(g,G.q.filter(q=>aText(q,v[aKey(s,G,q)])).length):aTi(s.s,aN(s,v))})}
 function aTap(k,o){flushA();const v=aV(),[s,q]=(()=>{for(const s of aSecs(v))for(const [kk,q] of aItems(s,v))if(kk===k)return [s,q];return []})();if(!q)return;
   setA(a=>{const x=a[k]=a[k]||{},c=x.c||[],on=c.includes(o),x0=q.t==='pe'?(q.n?q.o[0]:''):q.x0?q.o[0]:'';delete x.a;
@@ -816,6 +841,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');for(con
   else if('pickx' in d){sel=null;drawList()}
   else if('picka' in d){const all=shown.every(i=>sel.has(i));shown.forEach(i=>all?sel.delete(i):sel.add(i));document.querySelectorAll('[data-sel]').forEach(x=>x.checked=!all);pickBar()}
   else if('picko' in d)twice(b,()=>moveOut([...sel],rS));
+  else if(d.rx){if(d.rx==='go')rxGo();else{rX=null;rxDraw()}}
+  else if(d.tx){tX={id:cur,st:'in',err:''};drawAo();if($('txc'))$('txc').focus()}
   else if('exp' in d){expFile();mSet('lm',false)}
   else if('outall' in d)twice(b,()=>moveOut(pts().map(p=>p.id)));
   else if('undo' in d){if(undoR){recPut(undoR.map(k=>[k,null]));undoR=null}const L=undo.filter(i=>(get('p:'+i)||{}).out);undo=null;put(L.map(i=>['p:'+i,{...get('p:'+i),out:0}]));drawList()}
