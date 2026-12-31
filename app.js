@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261231h', API=self.WARD_API||'';
+const VER='20261231i', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -193,7 +193,7 @@ $('reg').onsubmit=async e=>{e.preventDefault();if(auth)return;const b=$('rgo'),g
   $('un').value=$('rn').value.trim();for(const x of ['rw','rn','r1','r2'])$(x).value='';$('rmsg').innerHTML='';history.replaceState(null,'','#login');route();$('lmsg').innerHTML='<div class="msg">申請已送出。管理者同意後，就能用這組帳號密碼登入。</div>'};
 // 管理者還沒取帳號名稱時，在頁首提醒
 function nameBar(){$('nameb').innerHTML=auth&&auth.me&&auth.me.own&&!auth.me.name?'<div class="msg un"><span>登入方式改為帳號加密碼，請先取帳號名稱。</span><a class="btn" href="#set">前往設定</a></div>':auth&&auth.me&&auth.me.rq&&!isG()?`<div class="msg un rq"><span>有 ${auth.me.rq} 個帳號申請等你同意。</span><a class="btn" href="#set">前往設定</a></div>`:'';
-  $('locb').innerHTML=!auth?'':isG()?'<div class="msg un"><span>內容只存在這台裝置，最後編輯 24 小時後清除。</span><a class="btn" href="#">回首頁</a></div>':(isLoc()&&!auth.trust?'<div class="msg err">這台裝置未信任：關閉分頁或重新整理後，在這裡輸入的資料會全部消失。需要保留時，到<a href="#set">設定</a>信任這台裝置。</div>':'')+(auth.note?`<div class="msg"><span>等級已調整為${lvN(auth.me.lv)}：${auth.note==='up'?'資料會上傳到管理者的 Google 雲端硬碟，可以跨裝置同步。':'不再跨裝置同步，資料改為只存在裝置上。'}</span><button data-note>知道了</button></div>`:'')}
+  $('locb').innerHTML=!auth?'':isG()?'<div class="msg un"><span><span class="ph">填完可傳到電腦。</span><span style="display:inline-block">最後編輯 24 小時後清除。</span></span><a class="btn" href="#">回首頁</a></div>':(isLoc()&&!auth.trust?'<div class="msg err">這台裝置未信任：關閉分頁或重新整理後，在這裡輸入的資料會全部消失。需要保留時，到<a href="#set">設定</a>信任這台裝置。</div>':'')+(auth.note?`<div class="msg"><span>等級已調整為${lvN(auth.me.lv)}：${auth.note==='up'?'資料會上傳到管理者的 Google 雲端硬碟，可以跨裝置同步。':'不再跨裝置同步。'}</span><button data-note>知道了</button></div>`:'')}
 // 首次設定：以 #setup-設定碼 開啟，由本人自己輸入密碼；設定後即失效
 async function setup(){const m=location.hash.match(/^#setup-(\w+)$/);if(!m||auth)return;$('home').hidden=$('login').hidden=true;$('v-set').hidden=false;
   $('v-set').innerHTML='<h2>設定密碼</h2><form class="pw" id="suf"><label for="s1">密碼，至少 6 個字</label><input type="password" id="s1" autocomplete="new-password" minlength="6" required><label for="s2">再輸入一次</label><input type="password" id="s2" autocomplete="new-password" required><button class="main">設定</button></form><div id="sumsg" role="alert"></div>';
@@ -752,7 +752,7 @@ function drawRec(id){const b=$('v-rec');if(!id){b.innerHTML=`<h2>紀錄清單</h
 function nav(){$('nrec').hidden=!auth||isG()||!(recLv()||recs().length)}
 
 // ---------- 設定 ----------
-async function drawSet(){const me=auth.me||{};$('v-set').innerHTML=`<h2>設定</h2><p>${me.name?`帳號：<b>${esc(me.name)}</b>${me.lv?'，'+lvN(me.lv):''}<br>`:''}這台裝置：${auth.trust?'已信任，可離線使用':'未信任，閒置 15 分鐘自動登出'}<br>${isLoc()&&!auth.trust?'資料沒有存下來，關閉分頁後全部消失。':isLoc()?'資料只存在這台裝置，沒有雲端備份。換裝置或清除瀏覽器資料就會不見。'+(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'iPhone 請加入主畫面，從主畫面開啟，否則久未使用時系統可能清除資料。':''):`上次同步：${last?when(last):'尚未連線'}${pend()?`，${pend()} 項待傳`:''}`}</p>
+async function drawSet(){const me=auth.me||{};$('v-set').innerHTML=`<h2>設定</h2><p>${me.name?`帳號：<b>${esc(me.name)}</b>${me.lv?'，'+lvN(me.lv):''}<br>`:''}這台裝置：${auth.trust?'已信任，可離線使用':'未信任，閒置 15 分鐘自動登出'}<br>${isLoc()&&!auth.trust?'資料沒有存下來，關閉分頁後全部消失。':isLoc()?'資料沒有雲端備份，換裝置或清除瀏覽器資料就會不見。'+(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'iPhone 請加入主畫面，從主畫面開啟，否則久未使用時系統可能清除資料。':''):`上次同步：${last?when(last):'尚未連線'}${pend()?`，${pend()} 項待傳`:''}`}</p>
   <div class="row"><button data-lo="1">登出這台裝置</button><button class="danger" data-lo="all">登出所有裝置</button>${(isLoc()||LR.size)&&auth.trust?`<button class="danger" data-lo="wipe">登出並刪除這台裝置的${isLoc()?'資料':'紀錄清單'}</button>`:''}</div>${isLoc()?`<p class="sub">${auth.trust?'登出後，資料會加密留在這台裝置，用同一個帳號登入才能打開。':'登出後，這個分頁的資料會全部消失。'}</p>`:''}<div id="smsg" role="status"></div>`+
   (isLoc()&&!auth.trust?'<h2>信任這台裝置</h2><form class="pw" id="trf"><label for="tp">密碼</label><input type="password" id="tp" autocomplete="current-password" required><button class="main">信任並保存資料</button><p class="sub">目前的資料會存進這台裝置，之後不必再輸入密碼。公用電腦不可使用。</p><div id="tmsg" role="alert"></div></form>':'')+
   (me.own?(me.name?'<h2>帳號管理</h2>'+lvTab()+'<div id="adm"><p class="sub">載入中</p></div><details class="st" id="spd" hidden><summary>新增特殊使用者（lv2）</summary><div class="in"><form class="pw" id="spf"><label for="sn">帳號</label><input type="text" id="sn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required><label for="sw">密碼，至少 6 個字</label><input type="password" id="sw" autocomplete="new-password" required><button class="main">建立</button><div id="spm" role="alert"></div></form></div></details>':'<h2>帳號名稱</h2><form class="pw" id="nmf"><label for="nm">3 到 20 個英文字母或數字</label><input type="text" id="nm" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required><button class="main">確定</button><p class="sub">之後在新裝置登入時，輸入這個帳號名稱和原本的密碼。</p><div id="nmsg" role="alert"></div></form>'):'')+
