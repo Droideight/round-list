@@ -12,7 +12,7 @@
 <div class="wrap">
 <header><div class="hd"><h1>病患清單 <span>Ward Round List</span></h1>
 <div class="rt"><small id="upd" title="清單產生時間"></small><div class="mode" id="mode" hidden><button data-mode="m">主責</button><button data-mode="d">值班</button></div></div></div>
-<nav id="nav" hidden><a href="#list">清單</a><a href="#notes">筆記</a><a href="#import">匯入</a><div class="mn pop" data-m="nav"><button data-mn="nav" aria-expanded="false">更多</button><div class="ml"><a href="#rec" id="nrec" hidden>紀錄清單</a><a href="#out">已移出</a><a href="#set">設定</a></div></div><button id="st" title="立即同步"></button></nav></header>
+<nav id="nav" hidden><a href="#list">清單</a><a href="#adms">接病人</a><a href="#notes">筆記</a><a href="#import">匯入</a><div class="mn pop" data-m="nav"><button data-mn="nav" aria-expanded="false">更多</button><div class="ml"><a href="#rec" id="nrec" hidden>紀錄清單</a><a href="#out">已移出</a><a href="#set">設定</a></div></div><button id="st" title="立即同步"></button></nav></header>
 <main>
 <div id="warn"></div><div id="nameb"></div><div id="locb"></div>
 <div id="home" hidden>
@@ -45,7 +45,7 @@
   <button id="fbtn" data-mn="fl" aria-expanded="false">篩選</button><div class="filters ml"><select id="f-ward" aria-label="病房"></select><select id="f-vs" aria-label="主治"></select><select id="f-st" aria-label="狀態"></select></div></div>
   <div id="shift"></div><div id="rows"></div>
 </div>
-<div id="v-bed" hidden></div><div id="v-adm" hidden></div><div id="v-notes" hidden></div><div id="v-rec" hidden></div><div id="v-out" hidden></div><div id="v-set" hidden></div>
+<div id="v-bed" hidden></div><div id="v-adm" hidden></div><div id="v-adms" hidden></div><div id="v-notes" hidden></div><div id="v-rec" hidden></div><div id="v-out" hidden></div><div id="v-set" hidden></div>
 <div id="v-import" hidden>
   <div id="im1"><h2>匯入清單</h2>
   <textarea id="paste" rows="8" aria-label="清單文字" placeholder="在此貼上書籤「複製手機版」的文字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>

@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261231e', API=self.WARD_API||'';
+const VER='20261231f', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -265,6 +265,8 @@ function hl(s,T){s=String(s??'');if(!T.length)return esc(s);const re=new RegExp(
 function snip(s,T){const i=Math.min(...T.map(t=>{const j=s.toLowerCase().indexOf(t);return j<0?1e9:j}));const a=Math.max(0,i-18);return (a?'…':'')+s.slice(a,a+90)+(s.length>a+90?'…':'')}
 const FS=[['-V','VS 未查'],['-S','R 未看'],['+E','有事'],['+H','交班'],['-W','未寫'],['+V','VS 已查'],['+S','R 已看'],['+W','已寫']];
 const admRows=L=>L.map(x=>{const n=aCount(x.v);return `<div class="cf"><div><a href="#adm-${esc(x.id)}"><b>${esc(x.m.n)}</b></a> <span class="sub">${when(x.m.at)}　${aVer(kid(x.v))}　${n?`已填 ${n} 題`:'尚未填寫'}${aWarn(x.v)?`<br>${aWarn(x.v)}`:''}</span></div><button data-acx="${esc(x.id)}" ${n?'':'disabled'}>複製</button><button class="danger" data-adx="${esc(x.id)}">刪除</button></div>`}).join('');
+// 登入後選單的「接病人」：有內容時列出，沒有時直接開一份（在選單的點擊處理）
+function drawAdms(){const L=adms();$('v-adms').innerHTML=`<h2>接病人</h2>`+(L.length?admRows(L):'<p>目前沒有內容。</p>')+'<div class="row"><button class="main" data-anew>新增一份</button></div>'}
 function drawGuest(){const L=adms();$('rows').innerHTML=`<h2>接病人</h2>`+(L.length?admRows(L):'<p>目前沒有內容。</p>')+`<div class="row"><button class="main" data-anew>新增一份</button>${L.length?'<button class="danger" data-gx>清除全部</button>':''}</div>`+askReg()}
 const askReg=()=>gAsk&&isG()?'<div class="msg un"><span>想管理整份病人清單？</span><a class="btn" href="#reg">申請帳號</a></div>':'';
 const oldD=P=>P.filter(p=>isOn(p.id,'D')&&!get('g:'+p.id)&&!get('gs:'+p.id)); // 以前標過「危」、還沒分級的病人
@@ -291,8 +293,8 @@ function drawList(){if(isG())return drawGuest();const P=pts(),wards=[...new Set(
   const AL=sel||T.length||fW||fV||fS||fG?[]:adms();
   const OD=sel?[]:oldD(P);
   $('rows').innerHTML=imBox()+(OD.length?`<div class="msg od"><p>「危」已由危險分級取代。以下 ${OD.length} 位標過「危」但還沒分級，點姓名選等級：</p><p>${OD.map(p=>`<a href="#bed-${esc(p.r)}">${esc(p.bed)} ${esc(p.name)}</a>`).join('、')}</p><button data-odx>不用再提醒</button></div>`:'')+(P.some(p=>p.demo)&&!sel?'<div class="msg un"><span>目前是模擬數據，不是真實病人。匯入清單時會自動清除。</span><button data-demox>清除</button></div>':'')+(AL.length?`<div class="ward">接病人　${AL.length} 份</div>`+admRows(AL):'')+(undo&&!sel?`<div class="msg un"><span>已移出 ${undo.length} 位，${undoR?'並收進紀錄，':''}7 天內可在「已移出」救回${recLv()&&!undoR?'或收進紀錄':''}。</span><button data-undo>復原</button></div>`:'')+
-    (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${gOn?`<div class="gb">${GC.map(x=>`<button class="g${gCl(x[0])}" data-gf="${x[0]}" aria-pressed="${fG===x[0]}" aria-label="只看分級 ${x[0]}"><b>${x[0]}</b> ${x[1]}</button>`).join('')}</div>`:''}${sel?'':`<button data-anew>接病人</button>`+mn('lm','更多',`${gOn?`<button data-gs aria-pressed="${gS}">${gS?'依床號排序':'依分級排序'}</button>`:''}<button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`,'pop')}</div>`+(h||'<p>沒有符合的床。</p>')+
-     (sel?'<div class="go">'+(recLv()?`<label class="ck"><input type="checkbox" data-rs ${rS?'checked':''}>同時收進紀錄</label>`:'')+'<button data-pickx>取消</button><button data-picka></button><button class="main" data-picko></button></div>':''):`<p>${ready()?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>或<button class="lk" data-demo>使用模擬數據</button>`:'資料下載中'}</p>${ready()?'<div class="row"><button data-anew>接病人</button></div>':''}`);
+    (P.length?`<div class="count"><span>${shown.length} 床${shown.length<P.length?`，全部 ${P.length} 床`:''}</span>${gOn?`<div class="gb">${GC.map(x=>`<button class="g${gCl(x[0])}" data-gf="${x[0]}" aria-pressed="${fG===x[0]}" aria-label="只看分級 ${x[0]}"><b>${x[0]}</b> ${x[1]}</button>`).join('')}</div>`:''}${sel?'':mn('lm','更多',`${gOn?`<button data-gs aria-pressed="${gS}">${gS?'依床號排序':'依分級排序'}</button>`:''}<button data-pick>批次移出</button><button class="danger" data-outall>移出全部 ${P.length} 位</button>`,'pop')}</div>`+(h||'<p>沒有符合的床。</p>')+
+     (sel?'<div class="go">'+(recLv()?`<label class="ck"><input type="checkbox" data-rs ${rS?'checked':''}>同時收進紀錄</label>`:'')+'<button data-pickx>取消</button><button data-picka></button><button class="main" data-picko></button></div>':''):`<p>${ready()?`${mode==='m'?'主責':'值班'}目前沒有病人。<a href="#import">匯入清單</a>或<button class="lk" data-demo>使用模擬數據</button>`:'資料下載中'}</p>`);
   if(sel)pickBar()}
 // 雲端下載過一次，或資料本來就只在裝置上，才能說「沒有病人」
 const ready=()=>!!(last||rev.m||rev.d||rev.s||isLoc());
@@ -797,7 +799,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');for(con
   else if('odx' in d)twice(b,()=>{put(oldD(pts()).map(p=>['f:'+p.id+':D',null]));drawList()});
   else if(d.acx)copy(b,admText(d.acx),'沒有內容').then(()=>gAsked(b));
   else if('gx' in d)twice(b,()=>{put(adms().map(x=>['a:'+x.id,null]));gAsk=false;drawList()});
-  else if(d.adx)twice(b,()=>{put([['a:'+d.adx,null]]);drawList()});
+  else if(d.adx)twice(b,()=>{put([['a:'+d.adx,null]]);here()[0]==='adms'?drawAdms():drawList()});
   else if('imu' in d)imUndo();
   else if('imx' in d){imR=null;drawList()}
   else if('imo' in d){sel=new Set(imR.miss.filter(i=>(get('p:'+i)||{out:1}).out===0));imR=null;undo=null;rS=false;q=$('q').value='';fW=fV=fS=fG='';drawList()}
@@ -825,14 +827,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');for(con
   else if('demo' in d)demoLoad(b);else if('demox' in d)twice(b,()=>{demoClear();drawList()});
   else if('note' in d){delete auth.note;const a=auth;store(['kv'],k=>k.put(a,'auth'));nameBar()}
   else if(d.lo)d.lo==='all'?twice(b,()=>logout(true)):d.lo==='wipe'?twice(b,()=>logout(false,true)):(isLoc()&&pend()||LR.size)&&!auth.trust?twice(b,()=>logout()):logout()});
-const pos={};let at='',lastY=0;const VW=['list','bed','adm','notes','import','rec','out','set'];
+$('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.hash==='#adms'&&auth&&!isG()&&!adms().some(x=>!x.m.auto||aAny(x.v))){e.preventDefault();flush();openAdm()}});
+const pos={};let at='',lastY=0;const VW=['list','bed','adm','adms','notes','import','rec','out','set'];
 const here=()=>{if(isG()&&!/^#adm-\w+$/.test(location.hash))return ['list','list'];const h=location.hash.slice(1);return /^(bed|adm|rec)-\w+$/.test(h)?[h.slice(0,3),h]:VW.includes(h)&&h!=='bed'&&h!=='adm'?[h,h]:['list','list']};
-function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(v==='adm')drawAdm(h.slice(4));if(v==='notes')drawNotes();if(v==='out')drawOut();if(v==='rec')drawRec(h.slice(4));if(v==='set')drawSet();if(v==='import')drawPlan()}
+function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(v==='adm')drawAdm(h.slice(4));if(v==='adms')drawAdms();if(v==='notes')drawNotes();if(v==='out')drawOut();if(v==='rec')drawRec(h.slice(4));if(v==='set')drawSet();if(v==='import')drawPlan()}
 function route(){flush();const [v,h]=here();document.body.dataset.v=v;document.body.className=mode==='d'?'duty':isG()?'guest':'';if(isG()&&h!=='set'&&!/^#adm-/.test(location.hash))history.replaceState(null,'','#admit');document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#3a8347';
-  front();$('nav').hidden=$('mode').hidden=!auth||isG();nav();for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','notes','rec','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
+  front();$('nav').hidden=$('mode').hidden=!auth||isG();nav();for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','adms','notes','rec','out','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));if(!auth){at='';setup();return}
   const nw=at!==mode+h;if(nw&&/^[md]adm-/.test(at)&&at[0]===mode){const k='a:'+at.slice(5),x=get(k);if(x&&x._&&x._.auto&&!aAny(x))put([[k,null]])}if(nw){for(const k of [...mS])if(k!=='ph')mSet(k,false);if(at)pos[at.slice(1)]=lastY;open=false;edP=false;eB=gO=rB=rM=null;rDone='';if(v!=='rec')rQ='';if(v!=='list'){sel=undo=imR=null;nwV=nwT='';nwE=false}if(v!=='notes'&&v!=='bed'&&v!=='adm')cur=null;if(v!=='set'){tmpPw=lvAsk=nE=aD=null;aQ=''}if(v==='bed'||v==='notes')cat='常用'}
-  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||((v==='bed'||v==='adm')&&a.hash==='#list');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||(v==='bed'&&a.hash==='#list')||(v==='adm'&&a.hash==='#adms');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   draw(v,h);if(nw){at=mode+h;scrollTo(0,v==='list'?pos.list||0:v==='bed'?document.querySelector('header').offsetHeight+13:0);
     if(v==='bed'&&terms().length){const m=$('v-bed').querySelector('mark');if(m)m.scrollIntoView({block:'center'})}}}
 // 其他裝置的變更進來時重畫，但不打斷正在輸入的框

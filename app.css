@@ -298,3 +298,5 @@ nav{padding-left:0!important}
 #adm .cf[data-u] select{flex:1 1 128px}#adm .cf[data-u]>button{flex:none}@media(min-width:900px){#adm .cf[data-u]>div{flex:1 1 0}#adm .cf[data-u] select{flex:0 0 190px}}
 #lvt th{word-break:keep-all}#lvt .in>.sub{margin:8px 0 0}
 @media(max-width:360px){#lvt th{word-break:normal}#lvt .in{padding-left:8px;padding-right:8px}#lvt td,#lvt th{padding:5px}}
+@media(max-width:380px){nav a,nav .mn>button{padding:0 6px;font-size:15px}nav .pop>button::after{margin-left:4px}}
+#st{word-break:normal;min-width:0;overflow-wrap:anywhere}nav>a,nav>.mn{flex:none}
