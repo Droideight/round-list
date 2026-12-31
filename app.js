@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20261231b', API=self.WARD_API||'';
+const VER='20261231c', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -220,7 +220,12 @@ const HW=/^(\s*身高)([\s　]*)(.*?)([\s　]+體重)([\s　]*)(.*?)\s*$/,admD=v
 function hwOf(id,D,cur){const r=['',''],a=admD(cur);if(id[0]!=='c'||!a)return r;for(const d of days(id)){if(d>=D)continue;if(new Date(D)-new Date(d)>300*864e5)break;const v=get('s:'+id+':'+d);if(admD(v)!==a)continue;
     for(const x of v.s)if(!x.t)for(const b of x.b){const m=b.k==='p'&&HW.exec(b.v);if(m)[m[3],m[6]].forEach((t,i)=>{if(!r[i]&&/\d/.test(t))r[i]=/[)）]$/.test(t)?t:t+'('+md(d)+')'})}
     if(r[0]&&r[1])break}return r}
-function snap(p,d){const D=d||p.date,v=get('s:'+p.id+':'+D);if(!v)return {s:[]};let hit=false;const S=v.s.map(x=>x.t?x:{...x,b:x.b.map(b=>{const m=b.k==='p'&&HW.exec(b.v);if(!m||(/\d/.test(m[3])&&/\d/.test(m[6])))return b;const o=hwOf(p.id,D,v),h=/\d/.test(m[3])?m[3]:o[0]||m[3],w=/\d/.test(m[6])?m[6]:o[1]||m[6];hit=true;return {...b,v:m[1]+m[2]+h+m[4]+m[5]+w}})});return hit?{...v,s:S}:v}
+// 危險分級建議、中文自動檢查的提示不顯示在網站上（Pin 12/31）：讀取時濾掉，匯入的內容不變；等級看方塊
+const NOSHOW=/^\s*(?:危險分級建議\s*[：:]|請核對\s*[：:].*自動檢查)/,tidy=S=>S.map(s=>s.b.some(b=>b.k==='p'&&NOSHOW.test(b.v))?{...s,b:s.b.filter(b=>!(b.k==='p'&&NOSHOW.test(b.v)))}:s);
+// 沒有標題的段落裡，身高、體重拆成和病歷號、主治同一格式的標題與內容，其餘段落照舊
+function topOf(S){const hw=[],b=[];S.filter(s=>!s.t).forEach(s=>s.b.forEach(x=>{const m=!hw.length&&x.k==='p'&&HW.exec(x.v);if(m)hw.push(['身高',noKeep(m[3])||'-'],['體重',noKeep(m[6])||'-']);else b.push(x)}));return {hw,b}}
+function snap(p,d){const v=snap0(p,d);return {...v,s:tidy(v.s)}}
+function snap0(p,d){const D=d||p.date,v=get('s:'+p.id+':'+D);if(!v)return {s:[]};let hit=false;const S=v.s.map(x=>x.t?x:{...x,b:x.b.map(b=>{const m=b.k==='p'&&HW.exec(b.v);if(!m||(/\d/.test(m[3])&&/\d/.test(m[6])))return b;const o=hwOf(p.id,D,v),h=/\d/.test(m[3])?m[3]:o[0]||m[3],w=/\d/.test(m[6])?m[6]:o[1]||m[6];hit=true;return {...b,v:m[1]+m[2]+h+m[4]+m[5]+w}})});return hit?{...v,s:S}:v}
 const days=id=>[...E[mode].keys()].filter(k=>k.startsWith('s:'+id+':')).map(k=>k.split(':')[2]).sort().reverse();
 const notes=id=>[...E[mode]].filter(([k])=>k.startsWith('n:'+id+':')).map(([k,v])=>({k,...v})).sort((a,b)=>b.at-a.at);
 // ---------- 危險分級 ----------
@@ -338,12 +343,12 @@ function wireEd(p,r){const f=$('edf');if(!f)return;f.oninput=()=>{eB.w=$('edw').
     flush();setEd(p,{bed,vs:v});eB=null;drawBed(r)}}
 function drawBed(r){const P=pts(),p=P.find(x=>x.r===r);if(!p){location.hash='#list';return}
   if(cur!==p.id){curDay='';oV=false}cur=p.id;const L=shown.includes(p.id)?shown.map(i=>P.find(x=>x.id===i)).filter(Boolean):P,i=L.findIndex(x=>x.id===p.id),D=days(p.id);if(!D.includes(curDay))curDay='';
-  const sn=snap(p,curDay),x=curDay&&sn.row?{...p,...sn.row}:p,base=sn.s.filter(s=>!s.t&&s.b.length),secs=sn.s.filter(s=>s.t&&s.b.length),g=(j,l)=>`<button ${L[j]?`data-go="${esc(L[j].r)}"`:'disabled'}>${l}</button>`;
+  const sn=snap(p,curDay),x=curDay&&sn.row?{...p,...sn.row}:p,top=topOf(sn.s),secs=sn.s.filter(s=>s.t&&s.b.length),g=(j,l)=>`<button ${L[j]?`data-go="${esc(L[j].r)}"`:'disabled'}>${l}</button>`;
   $('v-bed').innerHTML=`<div class="sticky bar"><div class="top">${g(i-1,'上一床')}<div class="who">${esc(p.bed)} ${esc(p.name)}<small>${p.demo?"模擬　":""}${esc(p.age)}　${i+1} / ${L.length}</small></div>${g(i+1,'下一床')}</div><div id="bf">${flags(p.id,1)}</div></div>`+
    (secs.length>1?`<div class="jump">${secs.map((s,j)=>`<button data-jump="s${j}">${esc(s.t)}</button>`).join('')}</div>`:'')+
    `<div class="cols"><div class="c1">`+(x.one?`<p class="one-big">${esc(x.one)}</p>`:'')+
-   `<dl>${[['病歷號',p.chart],['主治',x.vs],['科別',x.dept],['住院日',x.adm]].filter(x=>x[1]||x[0]==='主治').map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1]||'')}${x[0]==='主治'&&!(eB&&eB.id===p.id)?pen(p.id):''}</dd>`).join('')}</dl>`+edBox(p,P)+
-   base.map(s=>s.b.map(block).join('')).join('')+`</div><div class="c2">`+noteBox(p.id)+`<div id="nl"></div><div id="ck"></div><div id="op"></div></div><div class="c3">`+
+   `<dl>${[['病歷號',p.chart],['主治',x.vs],['科別',x.dept],['住院日',x.adm],...top.hw].filter(x=>x[1]||x[0]==='主治').map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1]||'')}${x[0]==='主治'&&!(eB&&eB.id===p.id)?pen(p.id):''}</dd>`).join('')}</dl>`+edBox(p,P)+
+   top.b.map(block).join('')+`</div><div class="c2">`+noteBox(p.id)+`<div id="nl"></div><div id="ck"></div><div id="op"></div></div><div class="c3">`+
    (D.length?`<div class="hist"><label for="hday">查房鵝日期</label><select id="hday">${D.map((d,j)=>`<option value="${d}" ${d===(curDay||p.date)?'selected':''}>${md(d)}${d===p.date?'（最新）':''}</option>`).join('')}</select></div>`:'')+
    (curDay&&curDay!==p.date?`<div class="msg err">目前顯示 ${md(curDay)} 的查房鵝，不是最新內容。</div>`:'')+
    secs.map((s,j)=>`<details open id="s${j}"><summary>${esc(s.t)}</summary><div class="in">${s.b.map(block).join('')}</div></details>`).join('')+
@@ -701,10 +706,10 @@ function ckTxt(o){const L=[],J=a=>a.filter(Boolean).join('，');for(const d of D
 function recRows(){const T=rQ.toLowerCase().split(/\s+/).filter(Boolean),A=recs(),L=A.filter(x=>{const t=[...Object.values(x.p),x.memo].join(' ').toLowerCase();return T.every(w=>t.includes(w))});
   $('rl').innerHTML=A.length?`<p class="count"><span>${L.length} 份${L.length<A.length?`，全部 ${A.length} 份`:''}</span></p>`+(L.map(x=>`<a class="rr" href="#rec-${esc(x.id)}"><span class="rn"><b>${hl(x.p.name,T)}</b> <span class="sub">${hl(x.p.chart,T)}　${hl(x.p.age,T)}${x.demo?'　模擬':''}</span></span><span class="ro">${hl(x.p.one,T)}</span><span class="rt2">${hl(x.memo,T)}</span><span class="sub rd">${when(x.at)}</span></a>`).join('')||'<p>沒有符合的紀錄。</p>'):`<p>目前沒有紀錄。${recLv()?'在病人頁最下面或「已移出」按「收進紀錄」，就會留在這裡。':''}</p>`}
 function drawRec(id){const b=$('v-rec');if(!id){b.innerHTML=`<h2>紀錄清單</h2>${recTip()?`<p class="sub">${recTip()}</p>`:''}<input type="search" id="rq" placeholder="病歷號、姓名、診斷、備註" aria-label="搜尋紀錄" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(rQ)}"><div id="rl"></div>`;$('rq').oninput=e=>{rQ=e.target.value.trim();recRows()};recRows();return}
-  const x=recGet(id);if(!x||x.m!==mode){location.hash='#rec';return}const p=x.p,S=(x.s||[]).filter(s=>s.b.length),ed=rM&&rM.id===id;
+  const x=recGet(id);if(!x||x.m!==mode){location.hash='#rec';return}const p=x.p,S=tidy(x.s||[]).filter(s=>s.b.length),top=topOf(S),ed=rM&&rM.id===id;
   b.innerHTML=`<div class="bar rh"><a class="btn" href="#rec">回紀錄</a><div class="who">${esc(p.bed)} ${esc(p.name)}<small>${x.demo?'模擬　':''}${esc(p.age)}　${when(x.at)} 收進</small></div>${x.f?`<b class="gr g${gCl(x.g)}">${esc(x.g)}</b>`:''}</div>`+
    (ed?`<form class="rf" id="mf"><label for="mt">備註</label><input id="mt" maxlength="60" autocomplete="off" value="${esc(rM.t)}"><div class="row"><button class="main">儲存</button><button type="button" class="lk" data-mex>取消</button></div></form>`:`<p class="memo">${x.memo?esc(x.memo):'<span class="sub">沒有備註</span>'}<button class="pen" data-me="${esc(id)}" aria-label="修改備註" title="修改備註">${PEN}</button></p>`)+
-   `<div class="cols"><div class="c1">${p.one?`<p class="one-big">${esc(p.one)}</p>`:''}<dl>${[['病歷號',p.chart],['主治',p.vs],['科別',p.dept],['住院日',p.adm]].filter(y=>y[1]).map(y=>`<dt>${y[0]}</dt><dd>${esc(y[1])}</dd>`).join('')}</dl>${S.filter(s=>!s.t).map(s=>s.b.map(block).join('')).join('')}</div>`+
+   `<div class="cols"><div class="c1">${p.one?`<p class="one-big">${esc(p.one)}</p>`:''}<dl>${[['病歷號',p.chart],['主治',p.vs],['科別',p.dept],['住院日',p.adm],...top.hw].filter(y=>y[1]).map(y=>`<dt>${y[0]}</dt><dd>${esc(y[1])}</dd>`).join('')}</dl>${top.b.map(block).join('')}</div>`+
    (x.f?`<div class="c2">${(x.k||[]).length?`<p>標記：${esc(x.k.join('、'))}</p>`:''}<h3>筆記　${x.n.length} 筆</h3>${x.n.map(n=>`<div class="n ${n.kind==='vs'?'vs':''}"><div class="t">${n.kind==='vs'?'<b>主治</b>':''}<span>${when(n.at)}</span></div><p>${esc(n.t)}</p></div>`).join('')}${x.x?`<h3>查房勾選　${ckDay('x:x:'+x.xd)}</h3><dl class="ckd">${ckTxt(x.x).map(y=>`<dt>${esc(y[0])}</dt><dd>${esc(y[1])}</dd>`).join('')}</dl>`:''}</div>`:'')+
    `<div class="c3">${x.f&&x.d?`<p class="sub">${md(x.d)} 的查房鵝</p>`:''}${S.filter(s=>s.t).map(s=>`<details open><summary>${esc(s.t)}</summary><div class="in">${s.b.map(block).join('')}</div></details>`).join('')}<div class="row"><button class="danger" data-rdx="${esc(id)}">刪除這份紀錄</button></div></div></div>`;
   if(ed){$('mt').oninput=()=>{rM.t=$('mt').value};$('mf').onsubmit=e=>{e.preventDefault();recPut([[id,{...recGet(id),memo:rM.t.trim()}]]);rM=null;drawRec(id)}}}
