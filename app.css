@@ -321,3 +321,4 @@ h1{display:flex;align-items:flex-end;gap:8px}h1 img{margin:-4px 0 -8px;flex:none
 .big{position:relative;overflow:hidden}.big img{position:absolute;left:3%;bottom:0;height:72%;width:28%;object-fit:contain;object-position:bottom}.big.lo img{height:84%}
 @media(min-width:900px){#home{display:grid;grid-template:2fr 1fr/3fr 2fr;gap:18px}.gs{grid-row:1/3}.big b{font-size:34px}.big.lo b{font-size:24px}.big img{height:54%}.big.lo img{height:74%}}
 .big b{padding-left:12%}
+#im1 h2{margin-top:0}
