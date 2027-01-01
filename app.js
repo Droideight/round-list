@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20270101d', API=self.WARD_API||'';
+const VER='20270101e', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -177,7 +177,7 @@ async function enter(r,trust){const id=aid(r.t);if(own&&own!==id)blank();own=id;
   $('lmsg').innerHTML=$('rmsg').innerHTML='';for(const x of ['un','rw','rn','r1','r2'])$(x).value='';showNew(false);warn('');nameBar();$('rows').innerHTML='<p class="sub">資料下載中</p>';location.hash='#list';route();await sync();route();rcvGo();if(vb)warn('這台裝置上的舊資料打不開，沒有刪除。')}
 function showNew(on){$('npb').hidden=!on;for(const x of ['np1','np2']){$(x).required=on;$(x).value=''}}
 // 沒有登入時：首頁兩個按鈕、登入、申請帳號
-function front(){const h=auth?'x':location.hash;$('login').hidden=h!=='#login';$('reg').hidden=h!=='#reg';$('home').hidden=auth?isG()||location.hash!=='#home':h==='#login'||h==='#reg';$('home').classList.toggle('in',!!auth)}
+function front(){const h=auth?'x':location.hash;$('login').hidden=h!=='#login';$('reg').hidden=h!=='#reg';$('home').hidden=!!auth||h==='#login'||h==='#reg'}
 for(const x of ['un','pw'])$(x).addEventListener('input',()=>showNew(false));
 $('login').onsubmit=async e=>{e.preventDefault();const b=$('lgo'),g=t=>$('lmsg').innerHTML=`<div class="msg err">${esc(t)}</div>`,trust=$('trust').checked,nw=!$('npb').hidden;if(nw&&$('np1').value!==$('np2').value)return g('兩次密碼不同。');
   b.disabled=true;b.textContent='登入中';$('lmsg').innerHTML='';let r;
@@ -268,7 +268,7 @@ function hl(s,T){s=String(s??'');if(!T.length)return esc(s);const re=new RegExp(
 function snip(s,T){const i=Math.min(...T.map(t=>{const j=s.toLowerCase().indexOf(t);return j<0?1e9:j}));const a=Math.max(0,i-18);return (a?'…':'')+s.slice(a,a+90)+(s.length>a+90?'…':'')}
 const FS=[['-V','VS 未查'],['-S','R 未看'],['+E','有事'],['+H','交班'],['-W','未寫'],['+V','VS 已查'],['+S','R 已看'],['+W','已寫']];
 const admRows=L=>L.map(x=>{const n=aCount(x.v);return `<div class="cf"><div><a href="#adm-${esc(x.id)}"><b>${esc(x.m.n)}</b></a> <span class="sub">${when(x.m.at)}　${aVer(kid(x.v))}　${n?`已填 ${n} 題`:'尚未填寫'}${aWarn(x.v)?`<br>${aWarn(x.v)}`:''}</span></div><button data-acx="${esc(x.id)}" ${n?'':'disabled'}>複製</button><button class="danger ib" title="刪除" data-adx="${esc(x.id)}">${ic('del','刪除')}</button></div>`}).join('');
-// 登入後從首頁的「接病人」進來：有內容時列出，沒有時直接開一份（在首頁的點擊處理）
+// 登入後的「接病人」分頁：有內容時列出，沒有時直接開一份（在選單的點擊處理）。清單頁裡不列（Pin 2027-01-01）
 function drawAdms(){const L=adms();$('v-adms').innerHTML=`<h2>接病人</h2>`+rxBox()+(L.length?admRows(L):'<p>目前沒有內容。</p>')+'<div class="row"><button class="main ib" title="新增一份" data-anew>'+ic('plus','新增一份')+'</button></div>'}
 function drawGuest(){const L=adms();$('rows').innerHTML=`<h2>接病人</h2>`+rxBox()+(L.length?admRows(L):'<p>目前沒有內容。</p>')+`<div class="row"><button class="main ib" title="新增一份" data-anew>${ic('plus','新增一份')}</button>${L.length?'<button class="danger" data-gx>清除全部</button>':''}</div>`+askReg()}
 const askReg=()=>gAsk&&isG()?'<div class="msg un"><span>想管理整份病人清單？</span><a class="btn" href="#reg">申請帳號</a></div>':'';
@@ -872,15 +872,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');for(con
   else if('demo' in d)demoLoad(b);else if('demox' in d)twice(b,()=>{demoClear();drawList()});
   else if('note' in d){delete auth.note;const a=auth;store(['kv'],k=>k.put(a,'auth'));nameBar()}
   else if(d.lo)d.lo==='all'?twice(b,()=>logout(true)):d.lo==='wipe'?twice(b,()=>logout(false,true)):(isLoc()&&pend()||LR.size)&&!auth.trust?twice(b,()=>logout()):logout()});
-$('home').addEventListener('click',e=>{const a=e.target.closest('a');if(!a||!auth||isG())return;e.preventDefault();flush();if(a.hash!=='#admit')location.hash='#list';else if(adms().some(x=>!x.m.auto||aAny(x.v)))location.hash='#adms';else openAdm()});
-const pos={};let at='',lastY=0;const VW=['list','bed','adm','adms','notes','import','rec','home','set'];
+$('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.hash==='#adms'&&auth&&!isG()&&!adms().some(x=>!x.m.auto||aAny(x.v))){e.preventDefault();flush();openAdm()}});
+const pos={};let at='',lastY=0;const VW=['list','bed','adm','adms','notes','import','rec','set'];
 const here=()=>{if(isG()&&!/^#adm-\w+$/.test(location.hash))return ['list','list'];const h=location.hash.slice(1);if(h==='out')return ['import',h];return /^(bed|adm|rec)-\w+$/.test(h)?[h.slice(0,3),h]:VW.includes(h)&&h!=='bed'&&h!=='adm'?[h,h]:['list','list']};
 function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(v==='adm')drawAdm(h.slice(4));if(v==='adms')drawAdms();if(v==='notes')drawNotes();if(v==='rec')drawRec(h.slice(4));if(v==='set')drawSet();if(v==='import'){drawPlan();drawOut()}}
 function route(){flush();const [v,h]=here();document.body.dataset.v=v;document.body.className=mode==='d'?'duty':isG()?'guest':'';if(isG()&&h!=='set'&&!/^#adm-/.test(location.hash))history.replaceState(null,'','#admit');document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#3a8347';
   front();$('nav').hidden=$('mode').hidden=!auth||isG();nav();for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','adms','notes','rec','set'])if(x!==v)$('v-'+x).innerHTML='';if(v!=='import')$('v-out').innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));if(!auth){at='';setup();return}
   const nw=at!==mode+h;if(nw&&/^[md]adm-/.test(at)&&at[0]===mode){const k='a:'+at.slice(5),x=get(k);if(x&&x._&&x._.auto&&!aAny(x))put([[k,null]])}if(nw){for(const k of [...mS])if(k!=='ph')mSet(k,false);if(at)pos[at.slice(1)]=lastY;open=false;edP=false;eB=gO=rB=rM=null;rDone='';if(v!=='rec')rQ='';if(v!=='list'){sel=undo=imR=null;nwV=nwT='';nwE=false}if(v!=='notes'&&v!=='bed'&&v!=='adm')cur=null;if(v!=='set'){tmpPw=lvAsk=nE=aD=null;aQ=''}if(v==='bed'||v==='notes')cat='常用'}
-  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||(v==='bed'&&a.hash==='#list')||(/^adms?$/.test(v)&&a.hash==='#home');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||(v==='bed'&&a.hash==='#list')||(v==='adm'&&a.hash==='#adms');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   draw(v,h);if(nw){at=mode+h;scrollTo(0,v==='list'?pos.list||0:v==='bed'?document.querySelector('header').offsetHeight+13:h==='out'&&!plan?$('v-out').getBoundingClientRect().top+scrollY:0);
     if(v==='bed'&&terms().length){const m=$('v-bed').querySelector('mark');if(m)m.scrollIntoView({block:'center'})}}}
 // 其他裝置的變更進來時重畫，但不打斷正在輸入的框
