@@ -12,7 +12,7 @@
 <div class="wrap">
 <header><div class="hd"><h1>病患清單</h1>
 <div class="rt"><small id="upd" title="清單產生時間"></small><div class="mode" id="mode" hidden><button data-mode="m">主責</button><button data-mode="d">值班</button></div></div></div>
-<nav id="nav" hidden><a href="#list">清單</a><a href="#adms">接病人</a><a href="#notes">筆記</a><a href="#import">匯入</a><div class="mn pop" data-m="nav"><button class="ib" data-mn="nav" aria-expanded="false" title="更多"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="sr">更多</span></button><div class="ml"><a href="#rec" id="nrec" hidden>紀錄清單</a><a href="#out">已移出</a><a href="#set">設定</a></div></div><button id="st" title="立即同步"></button></nav></header>
+<nav id="nav" hidden><a href="#list">清單</a><a href="#notes">筆記</a><div class="mn pop" data-m="nav"><button class="ib" data-mn="nav" aria-expanded="false" title="更多"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="sr">更多</span></button><div class="ml"><a href="#import">匯入資料與刪除救回</a><a href="#rec" id="nrec" hidden>紀錄清單</a><a href="#home">首頁</a><a href="#set">設定</a></div></div><button id="st" title="立即同步"></button></nav></header>
 <main>
 <div id="warn"></div><div id="nameb"></div><div id="locb"></div>
 <div id="home" hidden>
@@ -44,13 +44,14 @@
   <button id="fbtn" class="ib" data-mn="fl" aria-expanded="false" title="篩選"></button><div class="filters ml"><select id="f-ward" aria-label="病房"></select><select id="f-vs" aria-label="主治"></select><select id="f-st" aria-label="狀態"></select></div></div>
   <div id="shift"></div><div id="rows"></div>
 </div>
-<div id="v-bed" hidden></div><div id="v-adm" hidden></div><div id="v-adms" hidden></div><div id="v-notes" hidden></div><div id="v-rec" hidden></div><div id="v-out" hidden></div><div id="v-set" hidden></div>
+<div id="v-bed" hidden></div><div id="v-adm" hidden></div><div id="v-adms" hidden></div><div id="v-notes" hidden></div><div id="v-rec" hidden></div><div id="v-home" hidden></div><div id="v-set" hidden></div>
 <div id="v-import" hidden>
-  <div id="im1"><h2>匯入清單</h2>
+  <div id="im1"><h2>匯入資料</h2>
   <textarea id="paste" rows="8" aria-label="清單文字" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
   <div class="row"><button class="main" id="go">匯入</button><button id="clip" hidden>貼上</button><label class="btn">選擇文字檔<input type="file" id="file" accept=".txt,text/plain" hidden></label><button class="lk" id="go2">逐位選擇</button></div>
   <div id="imsg" role="status"></div></div>
   <div id="im2" hidden></div>
+  <div id="v-out"></div>
 </div>
 </main>
 <p class="ver" id="ver"></p>
