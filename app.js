@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20270101g', API=self.WARD_API||'';
+const VER='20270101h', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -575,7 +575,7 @@ function aItem(k,q,x){x=x||{};const c=x.c||[],bt=(o,l)=>`<button data-a="${esc(k
 const aTi=(t,n)=>t+(n?`　已填 ${n} 題`:'');
 function drawAdm(id){const v0=$('v-adm');if(!(get('a:'+id)||{})._){location.hash='#list';return}cur=aR=id;const v=aV(),ae=document.activeElement,B=v0.contains(ae)?[...v0.querySelectorAll('button,summary')].indexOf(ae):-1;
   const bulk=(s,g)=>`<div class="row"><button data-ab="${esc(s.s+'|'+(g?g.g:''))}">${g?'其餘都問過，皆否認':'其餘疾病都問過，皆否認'}</button></div>`;
-  v0.innerHTML=`<div class="sticky bar"><div class="top"><a class="btn" href="${isG()?'#admit':'#adms'}">全部</a><div class="who">接病人<small>${aVer(kid(v))}</small></div><div class="seg" role="group" aria-label="表單版本">${['成人','小兒'].map(x=>`<button data-af="${x}" aria-pressed="${kid(v)===(x==='小兒')}">${x}版</button>`).join('')}</div></div></div>${rxBox()}<div class="ai"><div class="al"><span>代號</span><input class="w" id="anm" maxlength="30" aria-label="代號" autocomplete="off" value="${esc(v._.n)}"></div></div>${aWarn(v)?`<p class="aw">${aWarn(v)}</p>`:''}`+
+  v0.innerHTML=`<div class="sticky bar"><div class="top"><a class="btn" href="${isG()?'#admit':'#adms'}">全部</a><div class="who">接病人<small>${aVer(kid(v))}</small></div><div class="seg" role="group" aria-label="表單版本">${['成人','小兒'].map(x=>`<button data-af="${x}" aria-pressed="${kid(v)===(x==='小兒')}">${x}版</button>`).join('')}</div></div></div>${rxBox()}<div class="ai"><div class="al"><span>代號<small>建議填病歷號</small></span><input class="w" id="anm" maxlength="30" aria-label="代號" autocomplete="off" value="${esc(v._.n)}"></div></div>${aWarn(v)?`<p class="aw">${aWarn(v)}</p>`:''}`+
    aSecs(v).map(s=>{const o='a'+ADM.S.findIndex(x=>x.s===s.s),h=s.G?aGrp(s,v).map((g,i)=>sec(o+'.'+g.g,aTi(esc(g.g),g.q.filter(q=>aText(q,v[aKey(s,g,q)])).length),g.q.map(q=>aItem(aKey(s,g,q),q,v[aKey(s,g,q)])).join('')+(s.bulk?bulk(s,g):''),!!g.sur)).join(''):s.q.map((q,i)=>(aShow(s,q,v)?aItem(aKey(s,null,q),q,v[aKey(s,null,q)]):'')+(s.bulk===i+1?bulk(s):'')).join('');return sec(o,aTi(s.s,aN(s,v)),h,!!s.on)}).join('')+
    `<div id="ao"></div><div class="row"><button class="danger" data-axs="${esc(id)}">刪除這一份</button></div>`;
   if(B>=0){const e=v0.querySelectorAll('button,summary')[B];if(e)e.focus({preventScroll:true})}drawAo()}
@@ -611,7 +611,7 @@ function kitLoad(){if(kit||kitB)return;kitB=true;fetch('kit.json').then(r=>r.jso
 const kitP=x=>x.p?`<p>${esc(x.p).replace(/\[([^\]]+)\]/g,'<b class="kk">$1</b>')}</p>`:'',kitN=t=>t?`<p class="sub">${esc(t)}</p>`:'',kitA=(u,t)=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener noreferrer">打開 ${esc(t)} 機器鵝</a>`;
 const kitSteps=(o,btn)=>`<h3 class="nh">${esc(o.title)}</h3><ol class="nx n${o.steps.length}">${o.steps.map((x,i)=>`<li><b class="nt"><i>${i+1}</i>${x.a==='copy'&&isLoc()?`<span class="ph">傳到電腦</span><span class="pc">${esc(x.t)}</span>`:esc(x.t)}</b>${x.w?`<p class="nw">${esc(x.w)}</p>`:''}${btn(x.a)}${kitP(x)}${kitN(x.a==='copy'&&isLoc()?'':x.n)}</li>`).join('')}</ol>`;
 function kitBox(cp){kitLoad();const o=kit;if(!o)return `<div class="row">${cp}</div>`;
-  return kitSteps(o,a=>a==='copy'?cp:a==='url'&&o.url?kitA(o.url,'Admission'):'')+sec('ain',esc(o.install.t),`<button data-kb>複製書籤 ${esc(o.bookmarkVer)}</button>${kitP(o.install)}${kitN(o.install.n)}`)}
+  return kitSteps(o,a=>a==='copy'?cp:a==='url'&&o.url?kitA(o.url,'Admission'):'')+sec('ain',esc(o.install.t),`<p>${esc(o.install.s)}</p><button data-kb>複製書籤 ${esc(o.bookmarkVer)}</button>${kitP(o.install)}${kitN(o.install.n)}`)}
 // 筆記頁匯出後的步驟；連結結尾的 #mg=batch 讓書籤先開批次產生（規格：共用格式_MGW1.md）
 function kitBatch(){kitLoad();const o=kit&&kit.batch;return o?kitSteps(o,a=>a==='links'?`<div class="row">${o.links.map(l=>kitA(l[1],l[0])).join('')}</div>`:''):''}
 function drawAo(){const t=admText(cur),w=aWarn(aV()),n=t?t.split('\n').length-3-(/^基本／表單：/m.test(t)?1:0):0;morph($('ao'),(w?`<p class="aw">${w}</p>`:'')+(t?sec('apv','預覽輸出',`<div class="pv">${esc(t.split('\n').slice(1,-2).join('\n'))}</div>`):'')+kitBox((isLoc()?`<div class="ph">${txHtml(!!t)}</div>`:'')+`<button class="main" data-acp ${t?'':'disabled'}>複製${n?`（${n} 題）`:''}</button>`)+askReg())}
