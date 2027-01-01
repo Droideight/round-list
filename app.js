@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20270101e', API=self.WARD_API||'';
+const VER='20270101f', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -168,7 +168,7 @@ async function lock(msg,drop,quiet){ // 清掉畫面與記憶體；尚未上傳�
   if(kept)LR=new Map;if((drop&&!bad)||(kept&&isLoc(a)))blank();else SP.forEach(s=>{for(const k of [...E[s].keys()])if(!Q[s].has(k))E[s].delete(k);rev[s]=0});
   last=0;last1=0;fail=false;tmpPw=nE=aD=null;aQ=nwV=nwT='';nwE=false;q=$('q').value='';plan=sel=undo=imR=clr=null;for(const v of ['rows','shift','v-bed','v-adm','v-notes','v-rec','v-out','v-set','im2'])$(v).innerHTML='';$('paste').value='';warn('');history.replaceState(null,'','#login');nameBar();route();const n=pend()+LR.size;$('lmsg').innerHTML=msg||n?`<div class="msg">${esc((msg||'')+(n?`${n} 項沒存好。用同一個帳號登入可取回，關掉分頁或換帳號會消失。`:''))}</div>`:''}
 async function doSyncQuiet(){const ops={};SP.forEach(s=>{if(Q[s].size)ops[s]=[...Q[s]].map(([k,u])=>({k,u,v:E[s].has(k)?E[s].get(k):null}))});const r=await call({op:'sync',t:auth.t,since:{...rev},ops});if(r.ok)SP.forEach(s=>Q[s].clear())}
-const why=r=>r.err==='pw'?`帳號或密碼不對，還可以試 ${r.left} 次。`:r.err==='locked'?`錯誤次數過多，${r.min>=60?Math.ceil(r.min/60)+' 小時':r.min+' 分鐘'}後才能再試。`:r.err==='weak6'?'密碼需 6 個字以上。':r.err==='weak'?'密碼需 8 個字以上，不能和臨時密碼相同。':r.err==='wait'?'申請尚未通過。':r.err==='who'?'請填姓名或單位，30 個字以內。':r.err==='many'?'申請人數過多，一小時後再試。':r.err==='closed'?'目前不開放申請。':r.err==='code'?'網站更新中，稍後再試。':r.err==='name'?'帳號需 3 到 20 個英文或數字，可用 . _ -，不能放在第一個。':r.err==='taken'?'帳號已有人使用。':r.err==='full'?'帳號已滿。':r.err==='off'?'這個帳號已停用。':r.err==='busy'?'忙碌中，再試一次。':'發生錯誤，稍後再試。';
+const why=r=>r.err==='pw'?`帳號或密碼不對，還可以試 ${r.left} 次。`:r.err==='locked'?`錯誤次數過多，${r.min>=60?Math.ceil(r.min/60)+' 小時':r.min+' 分鐘'}後才能再試。`:r.err==='weak6'?'密碼需 6 個字以上。':r.err==='weak'?'密碼需 8 個字以上，不能和臨時密碼相同。':r.err==='wait'?'申請尚未通過。':r.err==='who'?'請填你是誰，30 個字以內。':r.err==='many'?'申請人數過多，一小時後再試。':r.err==='closed'?'目前不開放申請。':r.err==='code'?'網站更新中，稍後再試。':r.err==='name'?'帳號需 3 到 20 個英文或數字，可用 . _ -，不能放在第一個。':r.err==='taken'?'帳號已有人使用。':r.err==='full'?'帳號已滿。':r.err==='off'?'這個帳號已停用。':r.err==='busy'?'忙碌中，再試一次。':'發生錯誤，稍後再試。';
 // 登入或註冊成功。換了帳號時，先清掉前一個帳號留在記憶體的內容，絕不能傳進新帳號
 async function enter(r,trust){const id=aid(r.t);if(own&&own!==id)blank();own=id;let vb=false;if(trust&&r.me&&r.me.lk)try{await unseal(id,r.me.lk)}catch(e){vb=true}
   SP.forEach(s=>rev[s]=0);auth={t:r.t,trust,me:r.me};act=Date.now();$('trust').checked=false;const a=auth;

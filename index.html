@@ -31,9 +31,9 @@
 </form>
 <form id="reg" class="pw" hidden>
   <h2>申請帳號</h2>
-  <label for="rw">姓名或單位</label><input type="text" id="rw" autocomplete="name" maxlength="30" required>
+  <label for="rw">你是誰（姓名、單位、職稱）</label><input type="text" id="rw" autocomplete="name" maxlength="30" required>
   <label for="rn">帳號（英文或數字）</label><input type="text" id="rn" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required>
-  <label for="r1">密碼（8 個字以上）</label><input type="password" id="r1" autocomplete="new-password" required>
+  <label for="r1">密碼（8 個字以上）</label><input type="password" id="r1" autocomplete="new-password" required><p class="sub">管理員看不到密碼</p>
   <label for="r2">再輸入一次密碼</label><input type="password" id="r2" autocomplete="new-password" required>
   <button class="main" id="rgo">送出申請</button>
   <div id="rmsg" role="alert"></div>
