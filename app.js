@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20270101r', API=self.WARD_API||'';
+const VER='20270101s', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -518,7 +518,7 @@ function drawOpAll(b){const {I}=allOut(),c=f=>I.filter(f).length,on=I.filter(i=>
     (dr.length?`<p class="sub">這幾床尚未存檔，不會輸出：${nm(dr)}</p>`:'')+(no.length?`<p class="no">還沒寫的有 ${no.length} 床：${nm(no)}</p>`:I.length?'':'<p class="no">還沒有病人</p>')+
     (on.length?sec('gpv',`預覽　${on.length} 床`,on.map(i=>`<div class="n"><a href="#bed-${esc(i.p.r)}"><b>${esc(i.p.bed)} ${esc(i.p.name)}</b></a>${oX&&i.x?`<span class="tagn">勾選 ${i.x.n} 題</span>`:''}${notes(i.p.id).filter(n=>(oR==='a'||n.at>=since())&&(n.kind==='vs'?gV:oN)).reverse().map(n=>`<p>${n.kind==='vs'?'〔主治〕':''}<span class="sub">${when(n.at)}</span>\n${esc(n.t)}</p>`).join('')}</div>`).join('')):'')+(on.length?kitBatch():''))}
 const opt=(L,h)=>`<div class="opw${mS.has('op')?' on':''}" data-m="op"><div class="ops"><span>${oR==='a'?'全部筆記':mode==='d'?'本班':'今日'}：${L.filter(Boolean).join('、')||'沒有內容'}</span><button class="lk" data-mn="op" aria-expanded="${mS.has('op')}">調整</button></div><div class="ml">${h}</div></div>`;
-function drawOp(){const b=$('op');if(!b)return;if(cur==='_g')return drawOpAll(b);const L=notes(cur).filter(n=>oR==='a'||n.at>=since()),v=L.filter(n=>n.kind==='vs').length,n=L.length-v,x=outX(ckK),t=(k,on,l,c)=>`<button data-ok="${k}" aria-pressed="${on&&!!c}" ${c?'':'disabled'}>${l}${c?' '+c:''}</button>`;
+function drawOp(){const b=$('op');if(!b)return;if($('im4').contains(b))return drawOpAll(b);const L=notes(cur).filter(n=>oR==='a'||n.at>=since()),v=L.filter(n=>n.kind==='vs').length,n=L.length-v,x=outX(ckK),t=(k,on,l,c)=>`<button data-ok="${k}" aria-pressed="${on&&!!c}" ${c?'':'disabled'}>${l}${c?' '+c:''}</button>`;
   morph(b,`<h3>輸出</h3><button class="main wide" data-cp ${(oN&&n)||(oX&&x)||(oV&&v)?'':'disabled'}>複製</button>`+opt([oN&&n?`筆記 ${n}`:'',oX&&x?`查房勾選 ${x.n}`:'',oV&&v?`主治交代 ${v}`:''],`<div class="chips">${t('n',oN,'筆記',n)}${t('x',oX,'查房勾選',x?x.n:0)}${t('v',oV,'主治交代',v)}</div><div class="row"><div class="seg"><button data-or="t" aria-pressed="${oR==='t'}">${mode==='d'?'本班':'今日'}</button><button data-or="a" aria-pressed="${oR==='a'}">全部筆記</button></div></div>`)+'<p class="sub" id="odr"></p>');odr(cur)}
 // 複製格式：床號 病歷號 姓名，之後每筆為時間一行、原文照抄，由早到晚；主治交代不混入
 const who=p=>[p.bed||(p.chart?'':'無床號'),p.chart,p.name].filter(Boolean).join(' '); // 第一行：床號與病歷號都沒有時寫「無床號」
@@ -526,7 +526,7 @@ function copyText(p,L){L=[...L].reverse();return L.length?[who(p),...L.flatMap(n
 
 function gAsked(b){if(!isG())return;gAsk=true;if(b){if(!$('rows').querySelector('[href="#reg"]'))$('rows').insertAdjacentHTML('beforeend',askReg())}else if(!$('ao').querySelector('[href="#reg"]'))$('ao').insertAdjacentHTML('beforeend',askReg())}
 async function copy(b,t,none){const l=b.dataset.l||(b.dataset.l=b.textContent);let m=none;if(t)try{await navigator.clipboard.writeText(t);m='已複製'}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();m=document.execCommand('copy')?'已複製':'無法複製';a.remove()}b.textContent=m;clearTimeout(b.cT);b.cT=setTimeout(()=>b.isConnected&&(b.textContent=l),1800)}
-function drawNotes(){cur='_g';gV=false;$('v-notes').innerHTML='<h2>輸出全部病人</h2><div id="op"></div><h2>一般筆記</h2>'+noteBox('_g')+'<div id="nl"></div>';wireBox('_g');drawNL('_g')}
+function drawNotes(){cur='_g';$('v-notes').innerHTML=noteBox('_g')+'<div id="nl"></div>';wireBox('_g');drawNL('_g')}
 
 // ---------- 接病人：a:代號，與清單的病人不相連 ----------
 // 值為 { _:{ n:名稱, at:建立時間, auto:1 名稱未改過, c、nm:舊版帶來的病歷號與姓名 }, 題目:{ c:[選項], t:補充, a:1 由主訴帶入, d:1 預設值 } }
@@ -607,7 +607,7 @@ async function txGo(){const t=tX,me=auth,c=S6($('txc').value);if(!t||t.st==='bus
 $('v-adm').addEventListener('submit',e=>{if(e.target.id==='txf'){e.preventDefault();txGo()}});
 // 「下一步」：連結、書籤全文與步驟在 kit.json，正本與產生方式見 整合_手機版與機器鵝/接病人下一步/
 let kit=null,kitB=false;
-function kitLoad(){if(kit||kitB)return;kitB=true;fetch('kit.json').then(r=>r.json()).then(o=>{kit=o;if(here()[0]==='adm'&&$('ao'))drawAo();else if(cur==='_g'&&$('op'))drawOp()}).catch(()=>{}).finally(()=>setTimeout(()=>kitB=false,5000))}
+function kitLoad(){if(kit||kitB)return;kitB=true;fetch('kit.json').then(r=>r.json()).then(o=>{kit=o;if(here()[0]==='adm'&&$('ao'))drawAo();else if(here()[0]==='import')drawOp()}).catch(()=>{}).finally(()=>setTimeout(()=>kitB=false,5000))}
 // 文字裡的 [按鈕名稱] 會標成底色，表示平台或書籤上的按鈕。kit.json 還沒讀到時只顯示複製按鈕
 const kitP=x=>x.p?`<p>${esc(x.p).replace(/\[([^\]]+)\]/g,'<b class="kk">$1</b>')}</p>`:'',kitN=t=>t?`<p class="sub">${esc(t)}</p>`:'',kitA=(u,t)=>`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener noreferrer">打開 ${esc(t)} 機器鵝</a>`;
 const kitSteps=(o,btn)=>`<h3 class="nh">${esc(o.title)}</h3><ol class="nx n${o.steps.length}">${o.steps.map((x,i)=>`<li><b class="nt"><i>${i+1}</i>${x.a==='copy'&&isLoc()?`<span class="ph">傳到電腦</span><span class="pc">${esc(x.t)}</span>`:esc(x.t)}</b>${x.w?`<p class="nw">${esc(x.w)}</p>`:''}${btn(x.a)}${kitP(x)}${kitN(x.a==='copy'&&isLoc()?'':x.n)}</li>`).join('')}</ol>`;
@@ -696,8 +696,10 @@ addEventListener('message',e=>{const d=e.data;if(!FROM.includes(e.origin)||!e.so
 function rcvMsg(n){$('lmsg').innerHTML=`<div class="msg">收到 ${n} 床，登入後匯入。</div>`}
 async function rcvGo(){if(!rcv||rcvB||!auth||isG())return;rcvB=true;try{if(!last)await sync()}finally{rcvB=false}if(!rcv||!auth||isG())return;if(!ready()){warn('收到清單，連上網路後匯入。');return}
   const r=rcv;rcv=null;warn('');sel=undo=null;location.hash='#import';route();const a={...makePlan(r.text,true),mode:mode==='m'?'主責':'值班'};rcvD.push([r.id,a]);if(rcvD.length>20)rcvD.shift();rcvAck(r,a)}
+// 全部病人的輸出；#op 與單床頁同名，離開這頁時清掉
+function drawAll(){const b=$('im4'),on=!plan&&pts().length;b.hidden=!on;if(!on){b.innerHTML='';return}if(!$('op')){gV=false;b.innerHTML='<h2>匯出到機器鵝</h2><div id="op"></div>'}drawOp()}
 function drawExp(){const P=pts(),n=P.length,s=shown.filter(i=>P.some(p=>p.id===i)).length,N=P.reduce((a,p)=>a+notes(p.id).length,0)+notes('_g').length;$('ex').innerHTML=n||N?`<button class="main" data-exp="a">匯出 ${n} 床、筆記 ${N} 筆</button>${s&&s<n?`<button data-exp="s">只匯出篩選的 ${s} 床</button>`:''}`:'<p>沒有病人</p>'}
-function drawPlan(){$('im1').hidden=$('im3').hidden=!!plan;if(!plan)drawExp();$('im2').hidden=!plan;if(!plan)return;const {o,X}=plan,paired=new Set(X.filter(x=>x.g==='ask').map(x=>x.c)),cnt=c=>X.filter(x=>!(x.g==='old'&&paired.has(x.id))&&c(x)).length;
+function drawPlan(){$('im1').hidden=$('im3').hidden=!!plan;if(!plan)drawExp();drawAll();$('im2').hidden=!plan;if(!plan)return;const {o,X}=plan,paired=new Set(X.filter(x=>x.g==='ask').map(x=>x.c)),cnt=c=>X.filter(x=>!(x.g==='old'&&paired.has(x.id))&&c(x)).length;
   const row=(x,i,f)=>`<div class="cf ${f?'first':''}"><div><b>${esc(x.p.bed)} ${esc(x.p.name)}</b> <span class="sub">${esc(x.p.chart||'無病歷號')}${x.g==='both'&&!same('bed',x.old.bed,x.p.bed)?`，原床號 ${esc(x.old.bed)}`:''}${x.g==='add'&&x.old?'，之前移出過，筆記會保留':''}</span>${x.g==='diff'?x.F.map(f=>`<br><span class="sub">${f==='bed'?'床號':'主治'}：手動 <b>${esc(x.ed[f][0]||'空白')}</b>，清單 <b>${esc(x.p[f]||'空白')}</b></span>`).join(''):''}</div>`+
     (x.g==='ask'?`<select data-ask="${i}" aria-label="${esc(x.p.name)} 對應"><option value="">請選擇</option><option value="a" ${x.c==='a'?'selected':''}>加入為新病人</option>${X.filter(y=>y.g==='old').map(y=>`<option value="${esc(y.id)}" ${x.c===y.id?'selected':''} ${paired.has(y.id)&&x.c!==y.id?'disabled':''}>是 ${esc(y.p.bed)} ${esc(y.p.name)}，更新</option>`).join('')}<option value="k" ${x.c==='k'?'selected':''}>不加入</option></select>`
      :`<div class="seg">${CH[x.g].map(c=>`<button data-c="${c[0]}" data-i="${i}" class="${c[2]||''}" aria-pressed="${x.c===c[0]}">${c[1]}</button>`).join('')}</div>`)+'</div>';
@@ -855,7 +857,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');for(con
   else if(d.en){flush();const n=get(d.en);if(!n||editing(cur))return;put([['d:'+cur+':e',{k:d.en,t:n.t,at:n.at,kind:n.kind}]]);clr=null;fill(cur);drawNL(cur);const s=document.querySelector('#v-bed .sticky');scrollTo(0,$('nb').getBoundingClientRect().top+scrollY-(s?s.offsetHeight:0)-8);const t=$('nt');t.focus({preventScroll:true});t.setSelectionRange(t.value.length,t.value.length)}
   else if(d.dn)twice(b,()=>{flush();const me=(editing(cur)||{}).k===d.dn;put([[d.dn,null],...(me?[['d:'+cur+':e',null]]:[])]);if(me)fill(cur);drawNL(cur)});
   else if('cp' in d){flush();copy(b,roundText(cur,{n:oN,x:oX,v:oV,all:oR==='a'}),'沒有內容')}
-  else if(d.ok){if(d.ok==='n')oN=!oN;else if(d.ok==='x')oX=!oX;else if(cur==='_g')gV=!gV;else oV=!oV;drawOp()}
+  else if(d.ok){if(d.ok==='n')oN=!oN;else if(d.ok==='x')oX=!oX;else if($('im4').contains(b))gV=!gV;else oV=!oV;drawOp()}
   else if(d.or){oR=d.or;drawOp()}
   else if('cpall' in d){flush();copy(b,allOut().text,'沒有內容')}
   else if('stop' in d)$('mode').querySelector('[data-mode=m]').click(); // 只切回主責，不動任何資料（Pin 2027-01-01）
@@ -907,7 +909,7 @@ const pos={};let at='',lastY=0;const VW=['list','bed','adm','adms','notes','impo
 const here=()=>{if(isG()&&!/^#adm-\w+$/.test(location.hash))return ['list','list'];const h=location.hash.slice(1);return /^(bed|adm|rec)-\w+$/.test(h)?[h.slice(0,3),h]:VW.includes(h)&&h!=='bed'&&h!=='adm'?[h,h]:['list','list']};
 function draw(v,h){if(v==='list')drawList();if(v==='bed')drawBed(h.slice(4));if(v==='adm')drawAdm(h.slice(4));if(v==='adms')drawAdms();if(v==='notes')drawNotes();if(v==='rec')drawRec(h.slice(4));if(v==='set')drawSet();if(v==='import')drawPlan();if(v==='out')drawOut()}
 function route(){flush();const [v,h]=here();document.body.dataset.v=v;document.body.className=mode==='d'?'duty':isG()?'guest':'';if(isG()&&h!=='set'&&!/^#adm-/.test(location.hash))history.replaceState(null,'','#admit');document.querySelector('meta[name=theme-color]').content=mode==='d'?'#5a2340':'#3a8347';
-  front();$('nav').hidden=$('mode').hidden=!auth||isG();nav();for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','adms','notes','out','rec','set'])if(x!==v)$('v-'+x).innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
+  front();$('nav').hidden=$('mode').hidden=!auth||isG();nav();for(const x of VW)$('v-'+x).hidden=!auth||x!==v;for(const x of ['bed','adm','adms','notes','out','rec','set'])if(x!==v)$('v-'+x).innerHTML='';if(v!=='import')$('im4').innerHTML='';$('upd').textContent=auth?get('stamp')||'':'';state();
   $('mode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));if(!auth){at='';setup();return}
   const nw=at!==mode+h;if(nw&&/^[md]adm-/.test(at)&&at[0]===mode){const k='a:'+at.slice(5),x=get(k);if(x&&x._&&x._.auto&&!aAny(x))put([[k,null]])}if(nw){for(const k of [...mS])if(k!=='ph')mSet(k,false);if(at)pos[at.slice(1)]=lastY;open=false;edP=false;eB=gO=rB=rM=null;rDone='';if(v!=='rec')rQ='';if(v!=='list'){sel=undo=imR=null;nwV=nwT='';nwE=false}if(v!=='notes'&&v!=='bed'&&v!=='adm')cur=null;if(v!=='set'){tmpPw=lvAsk=nE=aD=null;aQ=''}if(v==='bed'||v==='notes')cat='常用'}
   document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+v||(v==='bed'&&a.hash==='#list')||(v==='adm'&&a.hash==='#adms');on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
@@ -915,7 +917,7 @@ function route(){flush();const [v,h]=here();document.body.dataset.v=v;document.b
     if(v==='bed'&&terms().length){const m=$('v-bed').querySelector('mark');if(m)m.scrollIntoView({block:'center'})}}}
 // 其他裝置的變更進來時重畫，但不打斷正在輸入的框
 function refresh(){if(!auth)return;nav();const [v]=here(),a=document.activeElement,typing=a&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&a.id!=='q'&&a.type!=='checkbox'&&a.offsetParent&&v!=='list';$('upd').textContent=get('stamp')||'';
-  if(v==='out'){if(!rB)drawOut();return}if(v==='import'&&!plan)drawExp();if(v==='import'||v==='set'||(a&&a.id==='nwt'))return;if(typing||dSave||aF.size){if(v==='bed'){if($('bf'))$('bf').innerHTML=flags(cur,1);drawNL(cur)}return}
+  if(v==='out'){if(!rB)drawOut();return}if(v==='import'&&!plan){drawExp();drawAll()}if(v==='import'||v==='set'||(a&&a.id==='nwt'))return;if(typing||dSave||aF.size){if(v==='bed'){if($('bf'))$('bf').innerHTML=flags(cur,1);drawNL(cur)}return}
   const y=scrollY,c=cat,ep0=edP,o=open;route();cat=c;edP=ep0;open=o;if(v==='bed'||v==='notes'){fill(cur);drawNL(cur)}scrollTo(0,y)}
 addEventListener('scroll',()=>{if(at===mode+here()[1])lastY=scrollY},{passive:true});addEventListener('hashchange',()=>{if(isRecv()){if(isG())closeGuest();history.replaceState(null,'',auth?'#list':'#login')}const h=location.hash;if(isG()&&/^#?$|^#(login|reg)$/.test(h))closeGuest();else if(!auth&&gHas(h))openGuest();else if(auth&&!isG()&&h==='#admit'){flush();openAdm()}nameBar();route()});
 $('ver').textContent='版本 '+VER;
