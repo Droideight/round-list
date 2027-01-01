@@ -322,4 +322,4 @@ h1{display:flex;align-items:flex-end;gap:8px}h1 img{margin:-4px 0 -8px;flex:none
 @media(min-width:900px){#home{display:grid;grid-template:2fr 1fr/3fr 2fr;gap:18px}.gs{grid-row:1/3}.big b{font-size:34px}.big.lo b{font-size:24px}.big img{height:54%}.big.lo img{height:74%}}
 .big b{padding-left:12%}
 #im1 h2{margin-top:0}
-.dis{display:none;margin:16px 0 0;color:var(--muted);font-size:14px;line-height:1.6}#home:not([hidden])~.dis,body[data-v=set] .dis{display:block}.fb .lk{padding-left:0}
+.dis{display:none;margin:16px 0 0;color:#707070;font-size:14px;line-height:1.6}#home:not([hidden])~.dis,body[data-v=set] .dis{display:block}.fb .lk{padding-left:0}
