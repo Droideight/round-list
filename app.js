@@ -1,6 +1,6 @@
 // 病患清單手機版。這份程式是公開的：不得寫入密碼或任何病人資料。
 {
-const VER='20270101i', API=self.WARD_API||'';
+const VER='20270101j', API=self.WARD_API||'';
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const z=n=>String(n).padStart(2,'0');
 let skew=0;const now=()=>Date.now()+skew;
@@ -758,7 +758,7 @@ const lvBox=()=>{const l=+((auth&&auth.me||{}).lv)||0;if(!l||isG())return'';cons
 function nav(){$('nrec').hidden=!auth||isG()||!(recLv()||recs().length)}
 
 // ---------- 設定 ----------
-async function drawSet(){const me=auth.me||{};$('v-set').innerHTML=`<h2>設定與操作幫助</h2><div class="row">${[['ward-goose','查房鵝'],['admission','接病人'],['robot-goose','機器鵝']].map(x=>`<a class="btn" href="intro/${x[0]}-manual.pdf" target="_blank" rel="noopener">${x[1]}說明書</a>`).join('')}</div><p>${me.name?`帳號：<b>${esc(me.name)}</b>${me.lv?'，'+lvN(me.lv):''}<br>`:''}這台裝置：${auth.trust?'已信任':'未信任，閒置 15 分鐘自動登出'}<br>${isLoc()&&!auth.trust?'':isLoc()?'換裝置或清除瀏覽器資料，資料會消失。'+(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'iPhone 請加到主畫面，否則太久沒開可能被清除。':''):`上次同步：${last?when(last):'尚未連線'}${pend()?`，${pend()} 項待傳`:''}`}</p>
+async function drawSet(){const me=auth.me||{};$('v-set').innerHTML=`<h2>設定與操作幫助</h2><div class="row">${[['ward-goose-pdf','查房鵝說明書：產生 PDF'],['ward-goose-manual','查房鵝說明書：完整版'],['admission-manual','接病人說明書'],['robot-goose-manual','機器鵝說明書']].map(x=>`<a class="btn" href="intro/${x[0]}.pdf" target="_blank" rel="noopener">${x[1]}</a>`).join('')}</div><p>${me.name?`帳號：<b>${esc(me.name)}</b>${me.lv?'，'+lvN(me.lv):''}<br>`:''}這台裝置：${auth.trust?'已信任':'未信任，閒置 15 分鐘自動登出'}<br>${isLoc()&&!auth.trust?'':isLoc()?'換裝置或清除瀏覽器資料，資料會消失。'+(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'iPhone 請加到主畫面，否則太久沒開可能被清除。':''):`上次同步：${last?when(last):'尚未連線'}${pend()?`，${pend()} 項待傳`:''}`}</p>
   <div class="row"><button data-lo="1">登出這台裝置</button><button class="danger" data-lo="all">登出所有裝置</button>${(isLoc()||LR.size)&&auth.trust?`<button class="danger" data-lo="wipe">登出並刪除這台裝置的${isLoc()?'資料':'紀錄清單'}</button>`:''}</div>${isLoc()?`<p class="sub">${auth.trust?'':'登出後資料會消失'}</p>`:''}<div id="smsg" role="status"></div>`+
   (isLoc()&&!auth.trust?'<h2>信任這台裝置</h2><form class="pw" id="trf"><label for="tp">密碼</label><input type="password" id="tp" autocomplete="current-password" required><button class="main">信任並保存資料</button><p class="sub">公用電腦不要按</p><div id="tmsg" role="alert"></div></form>':'')+
   (me.own?(me.name?'<h2>帳號管理</h2>'+lvTab()+'<div id="adm"><p class="sub">載入中</p></div><details class="st" id="spd" hidden><summary>新增特殊使用者（lv2）</summary><div class="in"><form class="pw" id="spf"><label for="sn">帳號</label><input type="text" id="sn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required><label for="sw">密碼（6 個字以上）</label><input type="password" id="sw" autocomplete="new-password" required><button class="main">建立</button><div id="spm" role="alert"></div></form></div></details>':'<h2>帳號名稱</h2><form class="pw" id="nmf"><label for="nm">3 到 20 個英文字母或數字</label><input type="text" id="nm" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20" required><button class="main">確定</button><div id="nmsg" role="alert"></div></form>'):'')+
